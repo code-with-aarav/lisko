@@ -10,6 +10,7 @@ import {
   type RoomPreviewResponse,
   type RoomSettings,
 } from '@lisko/shared';
+import { readApiJson } from './api';
 import { AuthViews } from './components/AuthViews';
 import { Avatar } from './components/Avatar';
 import { CardView } from './components/CardView';
@@ -218,7 +219,7 @@ export function App() {
     let cancelled = false;
     fetch(`/api/v1/rooms/${encodeURIComponent(initialRoomCode)}/preview`)
       .then(async (r) => {
-        const data = (await r.json()) as RoomPreviewResponse & { message?: string };
+        const data = await readApiJson<RoomPreviewResponse & { message?: string }>(r);
         if (cancelled) return;
         if (!r.ok) throw new Error(data.message ?? 'Room not found or expired.');
         setPreview(data);
@@ -308,7 +309,7 @@ export function App() {
       }
       setBusy(true);
       const res = await fetch(`/api/v1/rooms/${encodeURIComponent(code)}/preview`);
-      const data = (await res.json()) as RoomPreviewResponse & { message?: string };
+      const data = await readApiJson<RoomPreviewResponse & { message?: string }>(res);
       if (!res.ok) throw new Error(data.message ?? 'Room not found.');
       setPreview(data);
       validatePreview(data);
@@ -333,7 +334,7 @@ export function App() {
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ displayName: name, avatarId }),
         });
-        const data = (await res.json()) as RoomCreateResponse & { message?: string };
+        const data = await readApiJson<RoomCreateResponse & { message?: string }>(res);
         if (!res.ok) throw new Error(data.message ?? 'Could not create room.');
         const next: SavedSession = { roomCode: data.roomCode, sessionToken: data.sessionToken, displayName: name };
         saveSession(next);
@@ -351,7 +352,7 @@ export function App() {
             avatarId,
           }),
         });
-        const data = (await res.json()) as RoomJoinResponse & { message?: string };
+        const data = await readApiJson<RoomJoinResponse & { message?: string }>(res);
         if (!res.ok) throw new Error(data.message ?? 'Could not join room.');
         const next: SavedSession = { roomCode: data.roomCode, sessionToken: data.sessionToken, displayName: name };
         saveSession(next);

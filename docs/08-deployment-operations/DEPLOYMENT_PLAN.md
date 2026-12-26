@@ -26,7 +26,18 @@ Defines lean, repeatable deployment workflows for development, staging, and prod
 
 1. **Stage 1 (`builder`):** Install workspace deps (`pnpm install --frozen-lockfile`), build `packages/shared`, `packages/game-engine`, `apps/server` (TS → JS), and `apps/web` (Vite static bundle).
 2. **Stage 2 (`runtime`):** Slim `node:22-alpine` non-root user, production deps only, compiled server JS + `apps/web/dist` served statically from Express (**same-origin!**).
-3. Healthcheck targets `GET /health`.
+3. Healthcheck targets `GET /api/v1/ready`.
+
+### Render Blueprint (`render.yaml`)
+
+1. Render Dashboard → **New → Blueprint** → select this repository.
+2. Enter `DATABASE_URL` (Supabase **Session pooler** URI) and `DATABASE_CA_CERT` (Supabase CA PEM). Never commit either value.
+3. Verify `/api/v1/ready` returns `{"ok":true,"db":"ok"}`, then create a room and join it from a second device.
+
+> [!WARNING]
+> Deploying only `apps/web/dist` to a static host (e.g. Vercel) loads the home page, but `/api/*`, `/socket.io/*` and `/room/CODE` return 404, so rooms cannot be created.
+
+The free plan sleeps after 15 minutes without inbound traffic and takes about a minute to wake; use an always-on plan for uninterrupted game nights.
 
 ## 4. Deployment Workflow (CI/CD — e.g., GitHub Actions)
 

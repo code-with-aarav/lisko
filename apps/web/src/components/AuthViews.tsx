@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import type { AuthUser } from '@lisko/shared';
+import { readApiJson } from '../api';
 
 interface AuthViewProps {
   mode: 'register' | 'login';
@@ -37,7 +38,7 @@ export function AuthViews({ mode, onSwitchMode, onSuccess, onClose }: AuthViewPr
         credentials: 'same-origin',
         body: JSON.stringify({ username: username.trim(), password }),
       });
-      const data = (await res.json()) as { user?: AuthUser; message?: string };
+      const data = await readApiJson<{ user?: AuthUser; message?: string }>(res);
       if (!res.ok || !data.user) {
         throw new Error(data.message ?? 'Authentication failed.');
       }

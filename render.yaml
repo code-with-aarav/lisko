@@ -1,0 +1,17 @@
+# Single same-origin service: SPA + REST + Socket.IO (ADR-009).
+services:
+  - type: web
+    name: lisko
+    runtime: docker
+    plan: free
+    region: singapore # closest Render region to the Supabase database (ap-south-1)
+    dockerfilePath: ./Dockerfile
+    healthCheckPath: /api/v1/ready
+    autoDeployTrigger: checksPass
+    envVars:
+      # Supabase Session pooler URI
+      - key: DATABASE_URL
+        sync: false
+      # Supabase CA certificate (PEM)
+      - key: DATABASE_CA_CERT
+        sync: false
