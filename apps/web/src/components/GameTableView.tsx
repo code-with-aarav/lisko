@@ -412,7 +412,7 @@ export function GameTableView({
                         <div className="flex items-center justify-between gap-2 text-[11px] tabular">
                           {p.bid !== null || p.bidHidden ? (
                             <span className="text-[#b5b5b5]">
-                              Won <strong className="text-white">{p.tricksWon}</strong> / Bid{' '}
+                              Won <strong className="text-white">{p.tricksWon}</strong> / Guess{' '}
                               <strong className="text-white">{p.bidHidden ? '?' : p.bid}</strong>
                             </span>
                           ) : (
@@ -810,7 +810,7 @@ export function GameTableView({
                   {(activeRules.secretGuessing || !activeRules.guessRestriction || game.roundNumber > 1) && (
                     <div className="text-[11px] text-white/90">
                       {activeRules.secretGuessing
-                        ? 'Secret guessing: bids stay hidden until everyone guesses.'
+                        ? 'Secret guessing: guesses stay hidden until everyone guesses.'
                         : !activeRules.guessRestriction
                           ? 'Guess restriction is off.'
                           : 'Total guesses cannot equal cards dealt.'}
@@ -1088,7 +1088,7 @@ export function GameTableView({
             <div className="space-y-3 text-xs text-[#d4d4d4]">
               <ul className="list-disc pl-4 space-y-1">
                 <li>10 rounds. Random trump color each round.</li>
-                <li>Exact bid = <strong>+20 + 10 × tricks</strong>; miss = <strong>−10 × |diff|</strong>.</li>
+                <li>Exact guess = <strong>+20 + 10 × tricks</strong>; miss = <strong>−10 × |diff|</strong>.</li>
                 <li>Classic Hook Rule: total ≠ cards dealt (exempt Round 1).</li>
                 <li><strong>Salamander (void) → Komodo → First Dragon → T-Rex → Highest Trump → Highest Lead → First Snake-tier</strong>.</li>
               </ul>

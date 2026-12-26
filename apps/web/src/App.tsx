@@ -35,10 +35,65 @@ function makeRandomPlayerName(): string {
 }
 
 const SESSION_KEY = 'lisko_session_v1';
+const SEAT_TOKENS_KEY = 'lisko_seat_tokens_v1';
+const DISPLAY_NAME_KEY = 'lisko_display_name_v1';
+const MAX_SAVED_SEATS = 10;
 const MUTED_KEY = 'lisko_muted_v1';
 const COLORBLIND_KEY = 'lisko_colorblind_v1';
 const CONFETTI_KEY = 'lisko_confetti_v1';
 const AVATAR_KEY = 'lisko_avatar_v1';
+
+function readSavedDisplayName(): string {
+  try {
+    return (localStorage.getItem(DISPLAY_NAME_KEY) ?? '').trim();
+  } catch {
+    return '';
+  }
+}
+
+function saveDisplayName(name: string): void {
+  try {
+    const clean = name.trim();
+    if (clean) localStorage.setItem(DISPLAY_NAME_KEY, clean);
+    else localStorage.removeItem(DISPLAY_NAME_KEY);
+  } catch {}
+}
+
+function readSavedSeats(): Record<string, SavedSession> {
+  try {
+    const raw = localStorage.getItem(SEAT_TOKENS_KEY);
+    return raw ? (JSON.parse(raw) as Record<string, SavedSession>) : {};
+  } catch {
+    return {};
+  }
+}
+
+function getSavedSeat(roomCode: string): SavedSession | null {
+  const seat = readSavedSeats()[roomCode.toUpperCase()];
+  return seat?.sessionToken ? seat : null;
+}
+
+function rememberSeat(s: SavedSession): void {
+  try {
+    const map = readSavedSeats();
+    delete map[s.roomCode];
+    map[s.roomCode] = s;
+    const keys = Object.keys(map);
+    while (keys.length > MAX_SAVED_SEATS) {
+      const oldest = keys.shift()!;
+      delete map[oldest];
+    }
+    localStorage.setItem(SEAT_TOKENS_KEY, JSON.stringify(map));
+  } catch {}
+}
+
+function forgetSeat(roomCode: string): void {
+  try {
+    const map = readSavedSeats();
+    delete map[roomCode.toUpperCase()];
+    localStorage.setItem(SEAT_TOKENS_KEY, JSON.stringify(map));
+  } catch {}
+}
 
 function readSavedAvatar(): AvatarId {
   try {
@@ -60,8 +115,13 @@ function readSavedSession(): SavedSession | null {
 
 function saveSession(s: SavedSession | null): void {
   try {
-    if (s) localStorage.setItem(SESSION_KEY, JSON.stringify(s));
-    else localStorage.removeItem(SESSION_KEY);
+    if (s) {
+      localStorage.setItem(SESSION_KEY, JSON.stringify(s));
+      rememberSeat(s);
+      saveDisplayName(s.displayName);
+    } else {
+      localStorage.removeItem(SESSION_KEY);
+    }
   } catch {}
 }
 
@@ -76,6 +136,7 @@ export function App() {
     const saved = readSavedSession();
     if (!saved || !initialRoomCode || saved.roomCode === initialRoomCode) return saved;
     // Opened an invite to another room: follow the link and keep the old seat for rejoining.
+    rememberSeat(saved);
     if (readRejoinSeat()?.roomCode !== initialRoomCode) saveRejoinSeat(saved);
     saveSession(null);
     return null;
@@ -84,7 +145,7 @@ export function App() {
   const [activeRoomsCount, setActiveRoomsCount] = useState(0);
   const [toast, setToast] = useState<string | null>(null);
 
-  const [displayName, setDisplayName] = useState(() => readSavedSession()?.displayName ?? '');
+  const [displayName, setDisplayName] = useState(() => readSavedSession()?.displayName ?? readSavedDisplayName());
   const [joinCode, setJoinCode] = useState(() => initialRoomCode ?? '');
   const [renamingInRoom, setRenamingInRoom] = useState(false);
   const [namePromptAction, setNamePromptAction] = useState<
@@ -142,8 +203,11 @@ export function App() {
 
   // Kicked, or the server no longer knows this seat: there is nothing to rejoin.
   const handleSessionInvalid = useCallback(() => {
+    if (session) forgetSeat(session.roomCode);
     if (rejoinSeat?.roomCode === session?.roomCode) updateRejoinSeat(null);
     clearSession();
+    // Otherwise a reload would follow the room link and join again on its own.
+    window.history.replaceState({}, '', '/');
   }, [rejoinSeat, session, updateRejoinSeat, clearSession]);
 
   const handleChatSound = useCallback(() => playTone('chat', muted), [muted]);
@@ -260,29 +324,104 @@ export function App() {
     };
   }, [rejoinSeat, session, updateRejoinSeat]);
 
+  const tryRejoinSavedSeat = useCallback(async (code: string): Promise<'rejoined' | 'none'> => {
+    const savedSeat = getSavedSeat(code);
+    if (!savedSeat) return 'none';
+    const res = await fetch(`/api/v1/rooms/${encodeURIComponent(code)}/join`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        displayName: savedSeat.displayName || displayName.trim() || 'Player',
+        sessionToken: savedSeat.sessionToken,
+        avatarId,
+      }),
+    });
+    const data = await readApiJson<RoomJoinResponse & { message?: string }>(res);
+    if (!res.ok) {
+      // Outages and rate limits say nothing about the seat, so keep it.
+      if (res.status === 429 || res.status >= 500) throw new Error(data.message ?? 'Could not rejoin. Please try again.');
+      forgetSeat(code);
+      if (res.status === 404) throw new Error(data.message ?? 'Room not found or expired.');
+      return 'none';
+    }
+    const next: SavedSession = {
+      roomCode: data.roomCode,
+      sessionToken: data.sessionToken,
+      displayName: savedSeat.displayName,
+    };
+    saveSession(next);
+    setSession(next);
+    setPlayModalOpen(false);
+    setJoinCodeOpen(false);
+    setNamePromptAction(null);
+    window.history.replaceState({}, '', `/room/${data.roomCode}`);
+    return 'rejoined';
+  }, [avatarId, displayName]);
+
+  const performCreateRoom = useCallback(async (name: string) => {
+    const res = await fetch('/api/v1/rooms', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ displayName: name, avatarId }),
+    });
+    const data = await readApiJson<RoomCreateResponse & { message?: string }>(res);
+    if (!res.ok) throw new Error(data.message ?? 'Could not create room.');
+    const next: SavedSession = { roomCode: data.roomCode, sessionToken: data.sessionToken, displayName: name };
+    saveSession(next);
+    setSession(next);
+    setPlayModalOpen(false);
+    setNamePromptAction(null);
+    window.history.replaceState({}, '', `/room/${data.roomCode}`);
+  }, [avatarId]);
+
+  const performJoinRoom = useCallback(async (code: string, name: string) => {
+    const res = await fetch(`/api/v1/rooms/${encodeURIComponent(code)}/join`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        displayName: name,
+        sessionToken: session?.roomCode === code ? session.sessionToken : getSavedSeat(code)?.sessionToken,
+        avatarId,
+      }),
+    });
+    const data = await readApiJson<RoomJoinResponse & { message?: string }>(res);
+    if (!res.ok) throw new Error(data.message ?? 'Could not join room.');
+    const next: SavedSession = { roomCode: data.roomCode, sessionToken: data.sessionToken, displayName: name };
+    saveSession(next);
+    setSession(next);
+    setPlayModalOpen(false);
+    setJoinCodeOpen(false);
+    setNamePromptAction(null);
+    window.history.replaceState({}, '', `/room/${data.roomCode}`);
+  }, [avatarId, session?.roomCode, session?.sessionToken]);
+
   // Pre-validate /room/ABCDEF URL links before asking for a player name.
   useEffect(() => {
     if (!initialRoomCode || session) return;
-    if (rejoinSeat?.roomCode === initialRoomCode) {
-      rejoinRoom(rejoinSeat);
-      return;
-    }
     let cancelled = false;
-    fetch(`/api/v1/rooms/${encodeURIComponent(initialRoomCode)}/preview`)
-      .then(async (r) => {
+    (async () => {
+      try {
+        const status = await tryRejoinSavedSeat(initialRoomCode);
+        if (cancelled || status === 'rejoined') return;
+        const r = await fetch(`/api/v1/rooms/${encodeURIComponent(initialRoomCode)}/preview`);
         const data = await readApiJson<RoomPreviewResponse & { message?: string }>(r);
         if (cancelled) return;
         if (!r.ok) throw new Error(data.message ?? 'Room not found or expired.');
         setPreview(data);
         if (data.locked) throw new Error('Room is locked by the host.');
         if (data.playerCount >= data.maxPlayers) throw new Error('Room is full.');
+        const knownName = (authUser?.username || readSavedDisplayName()).trim();
+        if (knownName) {
+          await performJoinRoom(data.roomCode, knownName);
+          return;
+        }
         setNamePromptAction({ kind: 'join', roomCode: data.roomCode });
-      })
-      .catch((err) => {
+      } catch (err) {
         if (cancelled) return;
         setError(err instanceof Error ? err.message : 'Room not found.');
         setJoinCodeOpen(true);
-      });
+      }
+    })();
     return () => {
       cancelled = true;
     };
@@ -327,10 +466,22 @@ export function App() {
     lastTurnRef.current = game.turnPlayerId;
   }, [game?.phase, game?.turnPlayerId, game?.stateVersion, muted, triggerConfetti]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const handleCreateRoom = () => {
-    setPlayModalOpen(false);
+  const handleCreateRoom = async () => {
     setError(null);
-    if (authUser?.username) setDisplayName(authUser.username);
+    const knownName = (authUser?.username || readSavedDisplayName() || displayName).trim();
+    if (knownName) {
+      setDisplayName(knownName);
+      setBusy(true);
+      try {
+        await performCreateRoom(knownName);
+      } catch (err) {
+        showToast(err instanceof Error ? err.message : 'Could not create room.');
+      } finally {
+        setBusy(false);
+      }
+      return;
+    }
+    setPlayModalOpen(false);
     setNamePromptAction({ kind: 'create' });
   };
 
@@ -339,31 +490,36 @@ export function App() {
     setError(null);
     const code = joinCode.trim().toUpperCase();
     if (!/^[A-Z]{6}$/.test(code)) return setError('Enter a 6-letter room code (A–Z).');
-    // A held seat stays valid even when the room is full, locked, or mid-match.
-    if (rejoinSeat?.roomCode === code) return rejoinRoom(rejoinSeat);
 
-    const validatePreview = (data: RoomPreviewResponse) => {
+    const validatePreview = async (data: RoomPreviewResponse) => {
       if (data.locked) throw new Error('Room is locked by the host.');
       if (data.playerCount >= data.maxPlayers) throw new Error('Room is full.');
+      const knownName = (authUser?.username || readSavedDisplayName() || displayName).trim();
+      if (knownName) {
+        setDisplayName(knownName);
+        await performJoinRoom(data.roomCode, knownName);
+        return;
+      }
       setPlayModalOpen(false);
       setJoinCodeOpen(false);
       setError(null);
-      if (authUser?.username && !displayName) setDisplayName(authUser.username);
       setNamePromptAction({ kind: 'join', roomCode: data.roomCode });
     };
 
     try {
+      setBusy(true);
+      const status = await tryRejoinSavedSeat(code);
+      if (status === 'rejoined') return;
       // Reuse cached preview instead of double-fetching.
       if (preview && preview.roomCode === code) {
-        validatePreview(preview);
+        await validatePreview(preview);
         return;
       }
-      setBusy(true);
       const res = await fetch(`/api/v1/rooms/${encodeURIComponent(code)}/preview`);
       const data = await readApiJson<RoomPreviewResponse & { message?: string }>(res);
       if (!res.ok) throw new Error(data.message ?? 'Room not found.');
       setPreview(data);
-      validatePreview(data);
+      await validatePreview(data);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Could not find room.');
     } finally {
@@ -380,36 +536,9 @@ export function App() {
     setBusy(true);
     try {
       if (namePromptAction.kind === 'create') {
-        const res = await fetch('/api/v1/rooms', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ displayName: name, avatarId }),
-        });
-        const data = await readApiJson<RoomCreateResponse & { message?: string }>(res);
-        if (!res.ok) throw new Error(data.message ?? 'Could not create room.');
-        const next: SavedSession = { roomCode: data.roomCode, sessionToken: data.sessionToken, displayName: name };
-        saveSession(next);
-        setSession(next);
-        setNamePromptAction(null);
-        window.history.replaceState({}, '', `/room/${data.roomCode}`);
+        await performCreateRoom(name);
       } else {
-        const code = namePromptAction.roomCode;
-        const res = await fetch(`/api/v1/rooms/${encodeURIComponent(code)}/join`, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            displayName: name,
-            sessionToken: session?.roomCode === code ? session.sessionToken : undefined,
-            avatarId,
-          }),
-        });
-        const data = await readApiJson<RoomJoinResponse & { message?: string }>(res);
-        if (!res.ok) throw new Error(data.message ?? 'Could not join room.');
-        const next: SavedSession = { roomCode: data.roomCode, sessionToken: data.sessionToken, displayName: name };
-        saveSession(next);
-        setSession(next);
-        setNamePromptAction(null);
-        window.history.replaceState({}, '', `/room/${data.roomCode}`);
+        await performJoinRoom(namePromptAction.roomCode, name);
       }
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Something went wrong.');
@@ -422,7 +551,10 @@ export function App() {
   const leavingFreesSeat = connected && game?.phase === 'LOBBY' && game.players.length > 1;
   const leaveRoom = () => {
     setConfirmLeaveOpen(false);
-    if (leavingFreesSeat) emitWithAck('room:leave', { roomCode: game.roomCode });
+    if (leavingFreesSeat) {
+      emitWithAck('room:leave', { roomCode: game.roomCode });
+      forgetSeat(game.roomCode);
+    }
     updateRejoinSeat(leavingFreesSeat || game?.phase === 'GAME_OVER' ? null : session);
     resetRoomState();
     clearSession();
@@ -459,6 +591,8 @@ export function App() {
       await fetch('/api/v1/auth/logout', { method: 'POST', credentials: 'same-origin' });
     } catch {}
     setAuthUser(null);
+    saveDisplayName('');
+    setDisplayName('');
     showToast('Logged out.');
   };
 
@@ -710,6 +844,7 @@ export function App() {
           onSuccess={(user) => {
             setAuthUser(user);
             setDisplayName(user.username);
+            saveDisplayName(user.username);
             if (user.avatarId) setAvatarId(user.avatarId);
             setAuthPage(null);
             showToast(`Signed in as ${user.username}!`);

@@ -51,7 +51,7 @@ export function RoundScoringModal({ game, standings, me, isHost, onNextRound }: 
                   <div className="min-w-0">
                     <div className="font-bold text-white truncate">{p.name}</div>
                     <div className="text-[11px] text-white/70">
-                      {last ? `Won ${last.tricksWon} / Bid ${last.bid}` : 'Eliminated'}
+                      {last ? `Won ${last.tricksWon} / Guess ${last.bid}` : 'Eliminated'}
                     </div>
                   </div>
                 </div>

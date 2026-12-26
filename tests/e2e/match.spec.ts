@@ -37,9 +37,7 @@ test('2-player smoke flow: create, join by 6-letter code, start, bid, play trick
   await guest.getByRole('alertdialog').getByRole('button', { name: 'Leave Room' }).click();
   await expect(host.getByText('Bob', { exact: true })).toBeHidden();
   await expect(guest.getByText(/Your seat in room/)).toBeHidden();
-  await guest.goto(`/room/${roomCode}`);
-  await guest.getByPlaceholder('New player').fill('Bob');
-  await guest.getByRole('button', { name: 'Confirm' }).click();
+  await guest.goto(`/room/${roomCode}`); // name is remembered, so there is no prompt
   await expect(host.getByText('Bob', { exact: true })).toBeVisible();
 
   // Host starts game
@@ -98,6 +96,16 @@ test('2-player smoke flow: create, join by 6-letter code, start, bid, play trick
   await guest.goto(`/room/${roomCode}`);
   await expect(hand).toHaveCount(2);
   expect(await hand.allInnerTexts()).toEqual(handBefore);
+
+  // Creating a brand-new room as host skips the name prompt once a name was already entered
+  await host.getByRole('button', { name: 'Room Menu' }).click();
+  await host.getByRole('button', { name: 'Leave room' }).click();
+  await host.getByRole('alertdialog').getByRole('button', { name: 'Leave Room' }).click();
+  await expect(host.getByRole('button', { name: /PLAY LISKO/i })).toBeVisible();
+  await host.getByRole('button', { name: /PLAY LISKO/i }).click();
+  await host.getByRole('button', { name: /Create Room/i }).click();
+  await expect(host.getByRole('heading', { name: 'Private Room' })).toBeVisible({ timeout: 10000 });
+  await expect(host.getByText('Alice', { exact: true })).toBeVisible();
 
   await ctxHost.close();
   await ctxGuest.close();

@@ -222,7 +222,7 @@ export function LobbySpecialRules({
           <div className={`flex flex-col gap-0.5 min-w-0 ${!isHost ? 'opacity-50' : ''}`}>
             <div className="text-[14px] font-bold text-white leading-tight">Turn timer</div>
             <p className="text-[12.5px] leading-snug text-[#b8b8b8]">
-              Auto-bid or auto-play a legal card if a player runs out of time.
+              Auto-guess or auto-play a legal card if a player runs out of time.
             </p>
           </div>
           <div className="flex flex-wrap items-center gap-1.5 shrink-0">

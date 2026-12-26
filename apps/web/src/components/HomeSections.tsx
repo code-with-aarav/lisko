@@ -76,7 +76,7 @@ const FEATURES = [
   },
   {
     title: 'RANDOM TRUMP',
-    body: 'Fresh random trump color every round with Classic Hook Rule bidding (exempt in Round 1).',
+    body: 'Fresh random trump color every round with Classic Hook Rule guessing (exempt in Round 1).',
     icon: (
       <>
         <circle cx="12" cy="8" r="6" />

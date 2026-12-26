@@ -26,6 +26,19 @@ describe('Audit regressions', () => {
     expect(readRejoinSeat()).toEqual(old);
   });
 
+  it('a temporary server error keeps the saved seat; a missing room forgets it', async () => {
+    const seats = { ABCDEF: { roomCode: 'ABCDEF', sessionToken: 'token-seat-12345678', displayName: 'Ann' } };
+    for (const [status, code, kept] of [[429, 'RATE_LIMITED', true], [404, 'ROOM_NOT_FOUND', false]] as const) {
+      localStorage.setItem('lisko_seat_tokens_v1', JSON.stringify(seats));
+      window.history.replaceState({}, '', '/room/ABCDEF');
+      vi.stubGlobal('fetch', vi.fn(async () => Response.json({ code, message: `reply ${status}` }, { status })));
+      render(<App />);
+      expect(await screen.findByText(`reply ${status}`)).toBeTruthy();
+      expect('ABCDEF' in JSON.parse(localStorage.getItem('lisko_seat_tokens_v1')!)).toBe(kept);
+      cleanup();
+    }
+  });
+
   it('eliminated Battle Royale players see neutral results instead of a stale round', () => {
     const player = (id: string, rounds: number[]) =>
       ({ id, name: id, score: 0, roundScores: rounds.map((roundNumber) => ({ roundNumber, bid: 1, tricksWon: 1, delta: 30 })) }) as unknown as SanitizedPlayer;
