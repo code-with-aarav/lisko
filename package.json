@@ -1,0 +1,25 @@
+{
+  "name": "lisko",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "pnpm --filter @lisko/shared build && pnpm --filter @lisko/game-engine build && pnpm --parallel --filter @lisko/shared --filter @lisko/game-engine --filter @lisko/server --filter @lisko/web dev",
+    "dev:server": "pnpm --filter @lisko/server dev",
+    "dev:web": "pnpm --filter @lisko/web dev",
+    "build": "pnpm --filter @lisko/shared build && pnpm --filter @lisko/game-engine build && pnpm --filter @lisko/server build && pnpm --filter @lisko/web build",
+    "typecheck": "pnpm -r typecheck",
+    "lint": "eslint .",
+    "test": "pnpm --filter @lisko/game-engine test && pnpm --filter @lisko/server test && pnpm --filter @lisko/web test",
+    "test:e2e": "playwright test",
+    "start": "pnpm --filter @lisko/server start"
+  },
+  "devDependencies": {
+    "@eslint/js": "^9.39.5",
+    "@playwright/test": "1.66.1",
+    "eslint": "^9.39.5",
+    "eslint-plugin-react-hooks": "^5.2.0",
+    "typescript": "^5.7.3",
+    "typescript-eslint": "^8.77.0"
+  }
+}

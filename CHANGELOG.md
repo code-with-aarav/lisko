@@ -1,0 +1,38 @@
+---
+title: "Changelog"
+document_id: "LSK-DOC-003"
+version: "0.2.0"
+status: "ACTIVE"
+owner: "Project Management"
+created: "2026-12-25"
+last_updated: "2026-12-26"
+---
+
+# Changelog
+
+All notable changes are recorded here ([Keep a Changelog](https://keepachangelog.com/) style).
+
+## [Unreleased] — Phases 1–5 Complete (Pre-Release)
+
+### Added
+- **Full-stack monorepo (`DEC-010`):** React 18 + Vite 6 + Tailwind v4 (`apps/web`), Express 5 + Socket.IO 4 + `pg` (`apps/server`), pure `@lisko/game-engine`, Zod `@lisko/shared`.
+- **Canonical live specs (`specs/`):** 6 synchronized specs covering rules, card catalog (`60–102`), trick resolution, scoring, multiplayer/state, and UI bindings.
+- **Gameplay & modes:** 18 special cards, 5 Room Challenges (`DEC-009`), `Battle Royale` (3 lives + Sudden Death), `Teams` (balanced `2v2`/`3v3` + `room:set_team` + `winningTeam`), `Risk it!` / `Secret risking`, `Secret guessing`, `Twister`, `Until The Bitter End`, `DEC-004` shared-rank tiebreaker.
+- **Multiplayer reliability:** `schema_migrations` (`v1`–`v3`), `room_snapshots` debounced persistence & boot recovery, enriched `matches` metadata, `saveCompletedMatchWithRetry`, configurable `turnTimerSeconds` (`0|30|45|60`), 50-msg `room:chat_history` replay, graceful shutdown, `packages/*` dev watch.
+- **UI/UX:** Modular components (`GameTableView`, `InGameChatDrawer`, `LobbySpecialRules`, `PreferencesModal` w/ `AvatarPicker`, `RoundScoringModal`, `PodiumModal`, `NamePromptModal`, `ErrorBoundary`), `Lock room` & `Max players` lobby controls, `serverNow` clock-skew adjustment, scoped `Anaconda` reveal burst, dark-only palette.
+- **Security & QA:** Async `crypto.scrypt`, shared `/preview` + `/join` `10/min/IP` lockout, `TRUST_PROXY`, CSP/HSTS, CSRF `Origin`/`Referer` check, `auth_sessions` 30-day TTL + sweep, verified Postgres TLS default (`DATABASE_CA_CERT`), rate-limiter eviction, per-IP room cap (`5`), `GET /api/v1/ready`, ESLint flat config, GitHub Actions CI, Vitest + RTL web tests, and Playwright 2-player E2E smoke test.
+
+### Fixed
+- `Anaconda` hidden-card `eventLog`/prompt leaks and deferred reveal queue (`ENG-001`, `ENG-002`, `SEC-001`).
+- `Battle Royale` Round 11+ Hook Rule against active hand size (`ENG-003`).
+- `Raccoon` vs active `Anaconda` guard (`ENG-004`), consumed physical card tracking via `pendingDiscardThisRound` (`ENG-005`), `MAX_CHAIN_DEPTH` log (`ENG-006`), `BR` + `UTBE` mutual exclusion (`ENG-007`), `destroyedBy` card badge attribution.
+- Server `.env` loading via `--env-file-if-exists=.env` (`STR-004`), `room:rename` `LOBBY`-only guard (`BE-002`), duplicate `bindSocket` emit (`BE-005`), `room.avatars` kick cleanup (`BE-007`).
+- Stale Squirrel toast, hardcoded `/10 exact` podium rows, `detectModeCard`, `Escape` handling, `/room/CODE` pre-validation, cached `/preview` reuse, reconnecting reload view, and 4 broken `card_inventory.xlsx` links.
+
+### Removed
+- Room passcodes & invite tokens (`DEC-018`), built-in video/audio chat (`DEC-008`), Light theme toggle, stubbed `Become Spectator`, no-op analytics toggle, unverified testimonials, leftover `specs.zip`, unused `@lisko/server` `zod` dep, dead `pendingTrickAfterPrompt` & legacy `ErrorCode` values.
+
+## [0.1.0] - 2026-12-25
+
+### Added
+- Initial Phase 0 documentation foundation and reverse-engineering registry.

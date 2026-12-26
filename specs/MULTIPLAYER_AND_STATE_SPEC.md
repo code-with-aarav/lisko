@@ -1,0 +1,169 @@
+# Multiplayer & State Specification
+
+Authoritative contract matching `packages/shared/src/types.ts`, `packages/shared/src/schemas.ts`, `packages/game-engine/src/projector.ts`, `apps/server/src/app.ts`, `apps/server/src/rooms.ts`, and `apps/server/src/index.ts`.
+
+## 1. Room Access & Rate Limits (`DEC-014`, `DEC-017`, `DEC-018`)
+
+- **No public room listing endpoint:** `GET /api/v1/rooms` returns `404`.
+- **Room codes:** **6 uppercase letters (`A–Z`)** generated with Node `crypto.randomInt(0, 26)`, unique among active rooms, case-insensitive on preview/join (`RoomCodeSchema`: `.trim().toUpperCase().regex(/^[A-Z]{6}$/)`).
+- **No room passcode or invite token** required (`DEC-018`).
+- **Failed join / lookup rate limit:** `POST /api/v1/rooms/:code/join` and `GET /api/v1/rooms/:code/preview` **share** `failedJoinLimiter` (**10 failed attempts per minute per IP**, returning `429 RATE_LIMITED`). Successful lookups/joins do not count.
+- **Other HTTP limits & headers:** Create room (`20 / 10 min / IP` + max **5 active rooms/IP** cap), preview (`60 / min / IP`), register (`15 / 10 min / IP`), login (`20 / 10 min / IP`), JSON body cap `16kb`. Periodic `60s` eviction clears expired limiter buckets.
+- **Security headers & auth cookies:** `TRUST_PROXY` env configures `app.set('trust proxy', ...)`. Responses set `X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY`, `Referrer-Policy: no-referrer`, `Content-Security-Policy` (`'self'`, Google Fonts, YouTube embeds, WS/API), and `Strict-Transport-Security` when `NODE_ENV === 'production'`. `lisko_auth` cookie carries `Max-Age=2592000` (30-day TTL enforced via `auth_sessions.expires_at` + periodic sweep) and matching `Secure` on clear; `Access-Control-Allow-Credentials: true` is sent for matching `CORS_ORIGIN`. Cookie-authenticated mutations (`PATCH /api/v1/auth/avatar`, `POST /api/v1/auth/logout`) validate `Origin` / `Referer` against CSRF.
+- **Readiness probe:** `GET /api/v1/ready` returns `200 { ok: true, db: 'ok' }` (or in-memory mode) and `503 { ok: false, db: 'unavailable' }` if `SELECT 1` fails.
+
+## 2. Lobby Settings Schema (`RoomSettings`)
+
+```ts
+export interface CardToggleConfig {
+  enabled: boolean;
+  count: number; // integer 0..maxCount per card_inventory_updated_ranges.xlsx
+}
+
+export interface DeckSettings {
+  // Base deck = 60 fixed ON: 52 numbered (4x13) + 4 Dragons + 4 Snakes
+  dragon: { enabled: true; count: 4 };
+  snake: { enabled: true; count: 4 };
+  specials: Record<SpecialCardId, CardToggleConfig>; // each 0..SPECIAL_CARD_META[id].defaultCount (max total 102)
+}
+
+export interface SpecialRulesSettings {
+  guessRestriction: boolean;    // default true (mapped to mode: 'classic' | 'beginner') — IMPLEMENTED
+  pointsForChallenges: boolean; // default true  — IMPLEMENTED
+  battleRoyale: boolean;        // default false — IMPLEMENTED (disables teams, riskIt, secretRisking, twister, untilTheBitterEnd)
+  secretGuessing: boolean;      // default false — IMPLEMENTED (disables guessRestriction)
+  riskIt: boolean;              // default false — IMPLEMENTED (disabled in battleRoyale)
+  secretRisking: boolean;       // default false — IMPLEMENTED (requires riskIt; disabled in battleRoyale)
+  teams: boolean;               // default false — IMPLEMENTED (4p 2v2 / 6p 3v3 only; disabled in battleRoyale)
+  twister: boolean;             // default false — IMPLEMENTED (disabled in battleRoyale)
+  untilTheBitterEnd: boolean;   // default false — IMPLEMENTED (disabled in battleRoyale)
+}
+
+export interface RoomSettings {
+  mode: 'classic' | 'beginner';
+  maxPlayers: number; // 2..6
+  locked: boolean;
+  deck: DeckSettings;
+  specialRules?: SpecialRulesSettings;
+  turnTimerSeconds?: 0 | 30 | 45 | 60; // default 0 (Off)
+}
+```
+
+### Timers (Server Constants)
+
+| Timer | Value | Behavior |
+| --- | --- | --- |
+| **Interactive prompt timeout** | `30_000 ms` (`30s`) | Auto-resolves via `resolvePromptTimeout()` so no player stalls the table. |
+| **Trick resolution hold** | `1_500 ms` (`1.5s`) | Displays winner / Salamander void banner before clearing `pile`. |
+| **Host failover grace** | `45_000 ms` (`45s`) | Transfers `isHost` to next connected player if host disconnects. |
+| **Idle room cleanup** | `30 min` | Sweeps rooms with `0` connected sockets every `60s` and deletes persisted `room_snapshots` rows. |
+| **Snapshot debounce** | `250 ms` | Batches room snapshot writes; flushed immediately on `GAME_OVER` and graceful shutdown. |
+| **General turn timer (bid/play)** | `0 | 30 | 45 | 60 s` (host setting, default `0`) | Exposes `turnExpiresAt: number | null`; on expiry auto-bids `0` (or `1` if `0 === forbiddenBid`) in `CALLING` or auto-plays `getLegalCardIds()[0]` in `PLAYING_TRICK`. |
+
+## 3. Authoritative Server Actions & Validation
+
+All mutations pass Zod validation, seat auth (`socket.data.playerId`), and pure engine checks before broadcasting. Clients never transmit card suits/values or scores.
+
+| Transport / Event | Payload | Server Validation Rules |
+| --- | --- | --- |
+| `POST /api/v1/rooms` | `{ displayName?, avatarId? }` | Valid display name (1–20 chars, defaults to `'Host'`); enforces `MAX_ACTIVE_ROOMS = 50`; returns `{ roomCode, sessionToken, playerId }`. |
+| `GET /api/v1/rooms/:code/preview` | — | Matches `/^[A-Z]{6}$/`; returns `{ roomCode, playerCount, maxPlayers, locked, phase }`. |
+| `POST /api/v1/rooms/:code/join` | `{ displayName, sessionToken?, avatarId? }` | Failed-attempt limiter (`10/min/IP`); valid 6-letter code; returning `sessionToken` reclaims seat bypassing lobby lock; otherwise rejects `ROOM_NOT_FOUND`, `ROOM_LOCKED`, `MATCH_IN_PROGRESS`, or `ROOM_FULL`. |
+| `room:settings` *(mapped from `update_lobby`)* | `{ roomCode, settings }` | Host only (`FORBIDDEN_NOT_HOST`), `LOBBY` phase only (`INVALID_PHASE`), full `RoomSettingsSchema` Zod check. |
+| `room:kick` | `{ roomCode, targetPlayerId }` | Host only, cannot kick self; revokes target session and emits `room:kicked`. |
+| `room:rename` | `{ roomCode, displayName }` | `LOBBY` phase only (`INVALID_PHASE` after start); trimmed 1–20 chars; updates caller's seat name and increments `stateVersion`. |
+| `room:set_team` | `{ roomCode, team, targetPlayerId? }` | `LOBBY` phase only, `teams` enabled; players switch their own team, host may assign any seated player's team (`FORBIDDEN_NOT_HOST` otherwise). |
+| `room:avatar` | `{ roomCode, avatarId }` | Enum check against `AVATAR_IDS`; updates caller's avatar live. |
+| `room:chat` | `{ roomCode, text }` | Trimmed 1–300 chars; broadcasts `{ id, senderName, text, timestamp }` to room. |
+| `game:start` | `{ roomCode }` | Host only, `LOBBY` or `GAME_OVER`, `players.length >= 2`, `teams` requires balanced `4` (`2v2`) or `6` (`3v3`) players, `totalDeckSize >= playerCount * 10` (or `>= playerCount` when `untilTheBitterEnd` is enabled). |
+| `game:bid` *(mapped from `submit_bid`)* | `{ roomCode, bid, expectedVersion, riskIt? }` | Phase `CALLING`, `turnPlayerId === actor`, `expectedVersion === stateVersion`, integer `0..active.hand.length`, not equal to `forbiddenBid`. Optional `riskIt` activates once per game when enabled outside `battleRoyale`. |
+| `game:play` *(mapped from `play_card`)* | `{ roomCode, cardId, expectedVersion }` | Phase `PLAYING_TRICK`, `turnPlayerId === actor`, `expectedVersion === stateVersion`, `pendingPrompt === null`, `cardId` in player's hand AND in `getLegalCardIds`. |
+| `game:prompt_reply` | `{ roomCode, promptId, optionId }` | Phase `AWAITING_PROMPT`, matches `pendingPrompt.promptId`, `pendingPrompt.playerId === actor`, `optionId` exists in `options`. |
+| `game:next_round` | `{ roomCode }` | Host only, phase `ROUND_SCORING`. |
+| `social:reaction` | `{ roomCode, emoji, cardId? }` | Enum check against `['🔥','😂','😱','👏','💀','🦎']`. |
+
+## 4. Private vs. Public State Payloads (`projectForSeat`)
+
+Every outbound `game:state` frame is computed **individually per `socketId`** — the server never broadcasts raw `GameState`.
+
+| Field | Visibility | Notes |
+| --- | --- | --- |
+| `myHand`, `legalCardIds`, `forbiddenBid` | **Private (viewer only)** | Never includes any opponent's cards or IDs. |
+| `mySnaredCardIds` | **Private (Crocodile caster only)** | Hides which card was ambushed from opponents until played. |
+| `pendingPrompt.options` | **Private (deciding player only)** | Other seats only see `{ promptId, playerId, type, title, expiresAt }`. |
+| `pile[i].card` | **Masked under Anaconda** | `hidden: true, card: null, destroyed: false` until `TRICK_RESOLUTION`. Destroyed revealed cards include `destroyedBy: 'hedgehog' | 'crocodile'` (never exposes caster identity). |
+| `standings`, `winningTeam` | **Public (`GAME_OVER` only)** | Server-computed `standings` via `computeStandings` and `winningTeam: 'A' | 'B' | 'TIE' | null` when `phase === 'GAME_OVER'`. |
+| `leadingCardId` | **Public (visible cards only)** | Computed excluding hidden Anaconda cards so winners aren't leaked early. |
+| `playedThisRound` | **Public (revealed only)** | `discardThisRound` + non-hidden `pile` cards — powers the Helper table without leaking hands or deck. |
+| `deck` (order & contents) | **Server-only** | Clients receive only `deckCount` (integer). |
+| `players[i]` | **Public summary** | `{ id, name, seatIndex, isHost, connected, avatarId, handCount, bid, tricksWon, score, roundScores }`. |
+
+- **Database (`DEC-006`):** **Supabase PostgreSQL** (`pg.Pool` via `DATABASE_URL`, auto-SSL for `supabase.co` / `supabase.com` / `sslmode=require`, verified TLS certs by default with optional `DATABASE_CA_CERT`; opt out only via `DATABASE_SSL_REJECT_UNAUTHORIZED=false` for local dev). Versioned via lightweight `schema_migrations` table (`v1` base tables, `v2` `room_snapshots` + enriched `matches`, `v3` `auth_sessions.expires_at` + index). In-memory fallback (with snapshot no-ops) runs when `DATABASE_URL` is unset.
+- **Boot hydration & shutdown:** On boot, `room_snapshots` reload with every seat marked `connected: false`, auto-completing rooms stuck in `TRICK_RESOLUTION` and resolving expired (or re-arming unexpired) `AWAITING_PROMPT` timers. Completed matches retry persistence 3× with backoff. Graceful shutdown (`SIGINT`/`SIGTERM`) clears timers, flushes dirty snapshots, closes Socket.IO/HTTP, then closes the DB pool.
+- **Per-socket rate limits & seated guards:** `room:chat` (`10/10s`), `social:reaction` (`15/10s`), `room:rename` (`5/30s`), `room:avatar` (`10/30s`), `room:settings` (`20/10s`), `room:set_team` (`15/10s`). Both `room:chat` and `social:reaction` verify the sender is still seated and generate IDs with `crypto.randomUUID()`.
+- **Video/Audio chat (`DEC-008`):** Explicitly **excluded and removed** from scope. Only text chat (`room:chat`, 50-message room ring buffer) and quick card reactions (`social:reaction`) are supported.
+
+## 5. Server-to-Client Events, Error Codes & Action Log Catalog
+
+### Outbound Socket.IO Events
+
+| Event | Payload | Purpose |
+| --- | --- | --- |
+| `game:state` | `SanitizedGameState` (per-seat, incl. `turnExpiresAt`) | Authoritative snapshot pushed once on connect and on every state mutation. |
+| `room:chat_history` | `RoomChatMessage[]` (last 50) | Sent once to joining/reconnecting socket on connect to hydrate room chat. |
+| `room:chat` | `{ id, senderName, text, timestamp }` | Live room chat broadcast (`room:chat` ACK confirms send). |
+| `social:reaction` | `{ id, senderName, emoji, cardId? }` | Ephemeral emoji reaction anchored under the latest pile card. |
+| `session:replaced` | `{ reason }` | Sent to previous tab before disconnecting duplicate session. |
+| `room:kicked` | — | Sent to kicked player before socket disconnect. |
+
+Every inbound Socket.IO command returns ACK `{ ok: true }` or `{ ok: false, code, message }`.
+
+### Error Codes (`ErrorCode` union in `packages/shared/src/types.ts`)
+
+| Code | HTTP / WS Trigger |
+| --- | --- |
+| `INVALID_PAYLOAD` | Zod validation failure or malformed request body/payload. |
+| `ROOM_NOT_FOUND` | Unknown/expired 6-letter room code or invalid code format. |
+| `ROOM_FULL` | Room already holds `6` seated players. |
+| `ROOM_LOCKED` | Host locked lobby (`settings.locked === true`) and no valid seat `sessionToken`. |
+| `MATCH_IN_PROGRESS` | New join attempted after match left `LOBBY`. |
+| `FORBIDDEN_NOT_HOST` | Non-host attempted host-only action (`room:settings`, `room:kick`, `game:start`, `game:next_round`). |
+| `NOT_ENOUGH_PLAYERS` | `game:start` attempted with fewer than `2` players. |
+| `DECK_TOO_SMALL` | `totalDeckSize < playerCount * 10` (or `< playerCount` when `untilTheBitterEnd` is enabled). |
+| `INVALID_PHASE` | Action incompatible with current `GamePhase`. |
+| `NOT_YOUR_TURN` | Actor does not match `turnPlayerId`. |
+| `INVALID_BID` | Bid outside integer `0..active.hand.length`. |
+| `BID_RESTRICTED` | Final bidder violated Classic Hook Rule (`sum(bids) === roundNumber`). |
+| `ILLEGAL_CARD` | Card violates follow-suit or active `Squirrel` constraint. |
+| `CARD_NOT_IN_HAND` | Played `cardId` not found in actor's hand. |
+| `PROMPT_ACTIVE` | Play attempted while `pendingPrompt !== null`. |
+| `INVALID_PROMPT_CHOICE` | Wrong `promptId`, wrong actor, or unknown `optionId`. |
+| `STALE_STATE_VERSION` | `expectedVersion !== stateVersion` (out-of-date tab). |
+| `RATE_LIMITED` | Exceeded HTTP rate limit or `10 failed joins/min/IP` limit. |
+| `UNAUTHORIZED` | Missing/invalid auth cookie or socket session token. |
+
+### Action Log Entries (`MatchEventLogEntry`)
+
+```ts
+interface MatchEventLogEntry {
+  id: string;
+  type:
+    | 'ROUND_START' | 'BID' | 'CARD_PLAY' | 'SPECIAL'
+    | 'DESTROYED' | 'VOIDED' | 'TRICK_WON'
+    | 'ROUND_END' | 'GAME_OVER' | 'SYSTEM';
+  message: string; // server-formatted human-readable event text
+  timestamp: number;
+}
+```
+
+Capped at last `100` entries server-side; `projectForSeat` sends the latest `40` entries to clients.
+
+## 6. Prompt Timeout Auto-Play & Reconnect Hydration
+
+- **Prompt timeout fallback (`resolvePromptTimeout`, `30s`):**
+  - Deterministically selects the first safe valid option (`options[0]`) using the server RNG/clock so a disconnected or AFK player never freezes the match.
+- **Multi-tab protection:** Opening a second socket with the same `sessionToken` emits `session:replaced` to the previous tab and disconnects it cleanly.
+- **Disconnect / reconnect hydration:**
+  - Client persists `{ roomCode, sessionToken, displayName }` in `localStorage` (`lisko_session_v1`).
+  - On socket disconnect: player is marked `connected: false`; seat, hand, bid, tricks, and score remain intact; host failover timer (`45s`) starts if the host disconnected.
+  - On reconnect: Socket.IO authenticates `{ roomCode, sessionToken }` inside `io.use`, cancels any host failover timer, marks `connected: true`, and immediately pushes a fresh per-seat `game:state` snapshot (`stateVersion`). Clients discard stale snapshots where `incoming.stateVersion < prev.stateVersion`.

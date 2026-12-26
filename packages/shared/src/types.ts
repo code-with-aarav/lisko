@@ -1,0 +1,340 @@
+import type { ChallengeId, DeckSettings, SpecialCardId, Suit } from './cards.js';
+
+export type TeamId = 'A' | 'B';
+
+export interface ChallengeAward {
+  playerId: string;
+  challengeId: ChallengeId;
+  points: number;
+}
+
+export type CardKind = 'number' | 'dragon' | 'snake' | 'special';
+
+export interface Card {
+  id: string;
+  kind: CardKind;
+  color?: Suit;
+  value?: number; // 1..13 when kind === 'number'
+  specialId?: SpecialCardId;
+  isVirtual?: boolean; // Copycat / Golden Retriever / Unicorn / stolen copies
+}
+
+export type GameMode = 'classic' | 'beginner';
+export type TurnTimerSeconds = 0 | 30 | 45 | 60;
+
+export interface RoomChatMessage {
+  id: string;
+  senderName: string;
+  text: string;
+  timestamp: number;
+}
+
+export interface SpecialRulesSettings {
+  guessRestriction: boolean;
+  pointsForChallenges: boolean;
+  battleRoyale: boolean;
+  secretGuessing: boolean;
+  riskIt: boolean;
+  secretRisking: boolean;
+  teams: boolean;
+  twister: boolean;
+  untilTheBitterEnd: boolean;
+}
+
+export interface RoomSettings {
+  mode: GameMode;
+  maxPlayers: number; // 2..6
+  locked: boolean;
+  deck: DeckSettings;
+  specialRules?: SpecialRulesSettings;
+  turnTimerSeconds?: TurnTimerSeconds;
+}
+
+export type GamePhase =
+  | 'LOBBY'
+  | 'CALLING'
+  | 'PLAYING_TRICK'
+  | 'AWAITING_PROMPT'
+  | 'TRICK_RESOLUTION'
+  | 'ROUND_SCORING'
+  | 'GAME_OVER';
+
+export type SwapMode = null | 'dragons_to_snakes' | 'snakes_to_dragons';
+
+export interface PlayedCard {
+  playerId: string;
+  card: Card;
+  destroyed: boolean;
+  destroyedBy?: 'hedgehog' | 'crocodile';
+  hiddenByAnaconda: boolean;
+  /** Owner-locked: Raccoon/Copycat/Egg/Golden Egg/Golden Retriever/Unicorn entries count as special for Komodo even if resolving to numbered. */
+  countsAsSpecialForKomodo: boolean;
+  isReplacementRaccoon?: boolean;
+  hatchedFromEgg?: boolean;
+  stolenByRaccoon?: boolean;
+}
+
+export interface TrickResult {
+  winnerId: string | null;
+  winningCardId: string | null;
+  tricksAwarded: number;
+  voided: boolean;
+  komodoCount?: number;
+}
+
+export type PromptType =
+  | 'iguana'
+  | 'chameleon'
+  | 'lizard_wizard'
+  | 'crocodile'
+  | 'raccoon'
+  | 'copycat'
+  | 'golden_retriever'
+  | 'unicorn';
+
+export interface PromptCardOption {
+  id: string;
+  label: string;
+  card?: Card;
+  ownerName?: string;
+}
+
+export interface PendingPrompt {
+  promptId: string;
+  playerId: string;
+  type: PromptType;
+  title: string;
+  options: PromptCardOption[];
+  expiresAt: number;
+  chainDepth: number;
+  sourceCardId?: string;
+}
+
+export interface PublicPendingPrompt {
+  promptId: string;
+  playerId: string;
+  type: PromptType;
+  title: string;
+  expiresAt: number;
+  options?: PromptCardOption[]; // Only populated for the deciding player
+}
+
+export interface RoundScoreRecord {
+  roundNumber: number;
+  bid: number;
+  tricksWon: number;
+  delta: number;
+  cumulative: number;
+}
+
+export interface PlayerState {
+  id: string;
+  name: string;
+  seatIndex: number;
+  isHost: boolean;
+  connected: boolean;
+  hand: Card[];
+  bid: number | null;
+  tricksWon: number;
+  score: number;
+  roundScores: RoundScoreRecord[];
+  lives?: number;
+  eliminated?: boolean;
+  team?: TeamId;
+  riskUsed?: boolean;
+  riskingThisRound?: boolean;
+  exactStreak?: number;
+  completedChallenges?: ChallengeId[];
+  challengePoints?: number;
+}
+
+export interface MatchEventLogEntry {
+  id: string;
+  type:
+    | 'ROUND_START'
+    | 'BID'
+    | 'CARD_PLAY'
+    | 'SPECIAL'
+    | 'DESTROYED'
+    | 'VOIDED'
+    | 'TRICK_WON'
+    | 'ROUND_END'
+    | 'GAME_OVER'
+    | 'SYSTEM';
+  message: string;
+  timestamp: number;
+}
+
+export interface DeferredEffectItem {
+  playerId: string;
+  cardId: string;
+  chainDepth: number;
+}
+
+export interface GameState {
+  roomCode: string;
+  stateVersion: number;
+  phase: GamePhase;
+  settings: RoomSettings;
+  players: PlayerState[];
+  roundNumber: number;
+  roundStarterIndex: number;
+  turnIndex: number;
+  deck: Card[];
+  trumpColor: Suit | null;
+  pile: PlayedCard[];
+  discardThisRound: Card[]; // Previous tricks' revealed cards for Golden Retriever
+  pendingDiscardThisRound?: Card[]; // Consumed physical cards from current trick, flushed at trick end
+  deferredRevealQueue?: DeferredEffectItem[]; // Surviving Anaconda-hidden specials awaiting reveal-order execution
+  swapMode: SwapMode;
+  snaredCardIds: Record<string, string>; // cardId -> casterPlayerId
+  pendingPrompt: PendingPrompt | null;
+  lastTrickResult: TrickResult | null;
+  maxRounds?: number;
+  suddenDeath?: boolean;
+  lastChallengeAwards?: ChallengeAward[];
+  eventLog: MatchEventLogEntry[];
+  nextIdCounter: number;
+}
+
+export const AVATAR_IDS = [
+  'chameleon',
+  'raccoon',
+  'unicorn',
+  'wizard',
+  'squirrel',
+  'trex',
+  'copycat',
+  'retriever',
+  'iguana',
+  'crocodile',
+] as const;
+
+export type AvatarId = (typeof AVATAR_IDS)[number];
+
+export interface SanitizedPlayer {
+  id: string;
+  name: string;
+  seatIndex: number;
+  isHost: boolean;
+  connected: boolean;
+  avatarId?: AvatarId;
+  handCount: number;
+  bid: number | null;
+  bidHidden?: boolean;
+  tricksWon: number;
+  score: number;
+  roundScores: RoundScoreRecord[];
+  lives?: number;
+  eliminated?: boolean;
+  team?: TeamId;
+  riskUsed?: boolean;
+  riskingThisRound?: boolean;
+  exactStreak?: number;
+  completedChallenges?: ChallengeId[];
+  challengePoints?: number;
+}
+
+export interface SanitizedPileCard {
+  playerId: string;
+  hidden: boolean;
+  destroyed: boolean;
+  destroyedBy?: 'hedgehog' | 'crocodile';
+  card: Card | null; // Null when hidden by Anaconda during trick play
+  isReplacementRaccoon?: boolean;
+}
+
+export interface SanitizedGameState {
+  roomCode: string;
+  stateVersion: number;
+  phase: GamePhase;
+  settings: RoomSettings;
+  players: SanitizedPlayer[];
+  myId: string;
+  myHand: Card[];
+  legalCardIds: string[];
+  forbiddenBid: number | null;
+  roundNumber: number;
+  roundStarterPlayerId: string | null;
+  turnPlayerId: string | null;
+  deckCount: number;
+  totalDeckSize: number;
+  minRequiredDeckSize: number;
+  trumpColor: Suit | null;
+  ledSuit: Suit | null;
+  pile: SanitizedPileCard[];
+  /** Already-revealed cards from previous tricks + visible pile cards (never includes hidden Anaconda cards). */
+  playedThisRound: Card[];
+  leadingCardId: string | null;
+  swapMode: SwapMode;
+  squirrelActive: boolean;
+  hedgehogActive: boolean;
+  mySnaredCardIds: string[]; // Cards YOU secretly ambushed with Crocodile
+  pendingPrompt: PublicPendingPrompt | null;
+  turnExpiresAt?: number | null;
+  serverNow?: number;
+  lastTrickResult: TrickResult | null;
+  maxRounds: number;
+  suddenDeath: boolean;
+  teamScores?: { A: number; B: number };
+  winningTeam?: 'A' | 'B' | 'TIE' | null;
+  standings?: StandingEntry[];
+  lastChallengeAwards: ChallengeAward[];
+  eventLog: MatchEventLogEntry[];
+}
+
+export interface StandingEntry {
+  playerId: string;
+  name: string;
+  score: number;
+  exactBids: number;
+  rank: number; // Shared rank on tie until OBS-034 verified live
+}
+
+export interface RoomCreateResponse {
+  roomCode: string;
+  sessionToken: string;
+  playerId: string;
+}
+
+export interface RoomJoinResponse {
+  roomCode: string;
+  sessionToken: string;
+  playerId: string;
+}
+
+export interface RoomPreviewResponse {
+  roomCode: string;
+  playerCount: number;
+  maxPlayers: number;
+  locked: boolean;
+  phase: GamePhase;
+}
+
+export interface AuthUser {
+  id: string;
+  username: string;
+  avatarId?: AvatarId;
+}
+
+export type ErrorCode =
+  | 'INVALID_PAYLOAD'
+  | 'ROOM_NOT_FOUND'
+  | 'ROOM_FULL'
+  | 'ROOM_LOCKED'
+  | 'MATCH_IN_PROGRESS'
+  | 'FORBIDDEN_NOT_HOST'
+  | 'NOT_ENOUGH_PLAYERS'
+  | 'INVALID_PLAYER_COUNT'
+  | 'DECK_TOO_SMALL'
+  | 'INVALID_PHASE'
+  | 'NOT_YOUR_TURN'
+  | 'INVALID_BID'
+  | 'BID_RESTRICTED'
+  | 'ILLEGAL_CARD'
+  | 'CARD_NOT_IN_HAND'
+  | 'PROMPT_ACTIVE'
+  | 'INVALID_PROMPT_CHOICE'
+  | 'STALE_STATE_VERSION'
+  | 'RATE_LIMITED'
+  | 'UNAUTHORIZED';
