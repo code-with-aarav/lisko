@@ -165,5 +165,6 @@ Capped at last `100` entries server-side; `projectForSeat` sends the latest `40`
 - **Multi-tab protection:** Opening a second socket with the same `sessionToken` emits `session:replaced` to the previous tab and disconnects it cleanly.
 - **Disconnect / reconnect hydration:**
   - Client persists `{ roomCode, sessionToken, displayName }` in `localStorage` (`lisko_session_v1`).
+  - **Leave & rejoin (`FR-041`, `AC-019`):** `Leave Room` before `GAME_OVER` keeps the seat reserved and moves the client session to `lisko_rejoin_v1`. The home page banner, the room code screen, and the `/room/CODE` link reuse that token, so the player returns to the same seat even if the room is full, locked, or mid-match. The seat is forgotten when the player is kicked, the room expires, or the match ends. Rejoining needs the same browser; a room code or name alone never grants an existing seat.
   - On socket disconnect: player is marked `connected: false`; seat, hand, bid, tricks, and score remain intact; host failover timer (`45s`) starts if the host disconnected.
   - On reconnect: Socket.IO authenticates `{ roomCode, sessionToken }` inside `io.use`, cancels any host failover timer, marks `connected: true`, and immediately pushes a fresh per-seat `game:state` snapshot (`stateVersion`). Clients discard stale snapshots where `incoming.stateVersion < prev.stateVersion`.

@@ -39,10 +39,11 @@ Defines verifiable Given/When/Then acceptance criteria (`AC-001`–`AC-018`) for
 | **AC-016** | `FR-003` | **Given** room has a passcode set, **When** attacker submits repeated wrong passcodes, **Then** rate limiter returns `429 RATE_LIMITED` without timing leak (constant-time hash compare). |
 | **AC-017** | `FR-023` | **Given** `MATCH_COMPLETE` state, **When** Host clicks *Rematch (Same Settings)*, **Then** a fresh match record initializes at Round 1 with all scores reset to `0`, preserving connected seats and room settings. |
 | **AC-018** | `FR-008`, `FR-025` | **Given** all players disconnect permanently and idle expiry elapses, **Then** room transitions to `EXPIRED` and temporary session/invite tokens stop granting access. |
+| **AC-019** | `FR-041` | **Given** a player leaves mid-match, **When** they choose *Rejoin Game*, re-enter the room code, or open the room link in the same browser, **Then** they return to the same seat, hand, and score without a name prompt. **Given** the room expired, the match ended, or they were kicked, **Then** no rejoin is offered. |
 
 ## 3. Verification Status Note
 
-**All 18 acceptance criteria are currently `NOT VERIFIED` (Phase 0 — no application exists yet).**
+`AC-001`–`AC-018` are recorded as `NOT VERIFIED` (Phase 0). `AC-019` has automated coverage in `tests/e2e/match.spec.ts` and `apps/web/src/rejoin.test.ts`.
 
 ## 4. Dependencies
 

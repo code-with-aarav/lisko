@@ -14,7 +14,7 @@ Bridges the 5 backend specs (`GAME_RULES.md`, `CARD_CATALOG.md`, `RESOLUTION_AND
 | `ROUND_SCORING` | `RoundScoringModal` (full-screen `#00a800/90` if exact hit, `#f20601/90` if missed) | Displays every player's `Won / Bid`, delta, total score, and completed challenges (shows `no points` when `pointsForChallenges` is off). Host clicks `Start Round N+1`. | Table interactions covered by overlay. |
 | `GAME_OVER` | `PodiumModal` (Top-3 Podium reading server `game.standings` & `game.winningTeam`) | Displays ranks, avatars, scores, exact-bid count (`/{game.roundNumber}` for all seats), and winning-team banner in `Teams` mode. `Leave` opens confirmation dialog. Host clicks `Rematch`. | Active table hidden underneath. |
 
-**Shell & Theme:** Dark-mode-first UI only (Light theme toggle removed). Root `<App />` is wrapped in `ErrorBoundary` with a clean reload fallback. Reloading while a room session is stored shows a reconnecting card instead of flashing the home screen. URL links `/room/ABCDEF` are pre-validated via `/preview` before opening `HI!`. Unimplemented controls (`Become Spectator`, no-op analytics toggle) are excluded.
+**Shell & Theme:** Dark-mode-first UI only (Light theme toggle removed). Root `<App />` is wrapped in `ErrorBoundary` with a clean reload fallback. Reloading while a room session is stored shows a reconnecting card instead of flashing the home screen. URL links `/room/ABCDEF` are pre-validated via `/preview` before opening `HI!`. After leaving an unfinished room, the home page shows a `REJOIN GAME` banner (`AC-019`). Unimplemented controls (`Become Spectator`, no-op analytics toggle) are excluded.
 
 ## 2. Interactive Prompt Modal Contracts (All 8 Cards)
 

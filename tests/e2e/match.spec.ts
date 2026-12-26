@@ -55,6 +55,33 @@ test('2-player smoke flow: create, join by 6-letter code, start, bid, play trick
   await guest.reload();
   await expect(guest.getByText(/Waiting for host to start Round 2/i)).toBeVisible({ timeout: 10000 });
 
+  // AC-019: guest leaves mid-match and reclaims the same seat from the home page
+  const hand = guest.locator('section:has-text("Your Hand") button:not(:has-text("Special cards"))');
+  const leave = async () => {
+    await guest.getByRole('button', { name: 'Room Menu' }).click();
+    await guest.getByRole('button', { name: 'Leave room', exact: true }).click();
+    await guest.getByRole('alertdialog').getByRole('button', { name: 'Leave Room' }).click();
+  };
+  await host.getByRole('button', { name: 'Start Round 2' }).click();
+  await expect(guest.getByRole('button', { name: 'Start Round 2' })).toBeHidden();
+  await expect(hand).toHaveCount(2);
+  const handBefore = await hand.allInnerTexts();
+  await leave();
+  await expect(guest.getByText(/Your seat in room/)).toBeVisible();
+  await guest.getByRole('button', { name: 'Rejoin Game' }).click();
+  await expect(hand).toHaveCount(2);
+  expect(await hand.allInnerTexts()).toEqual(handBefore);
+
+  // ...and by entering the room code again, with no name prompt
+  await leave();
+  await guest.getByRole('button', { name: /PLAY LISKO/i }).click();
+  await guest.getByRole('button', { name: /Join Room/i }).click();
+  await guest.getByLabel('6-letter room code').fill(roomCode);
+  await guest.getByRole('button', { name: /Join Room/i }).click();
+  await expect(hand).toHaveCount(2);
+  expect(await hand.allInnerTexts()).toEqual(handBefore);
+  await expect(host.getByTitle('Disconnected')).toHaveCount(0);
+
   await ctxHost.close();
   await ctxGuest.close();
 });

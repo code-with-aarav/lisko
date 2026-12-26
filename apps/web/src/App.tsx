@@ -22,6 +22,7 @@ import { NamePromptModal } from './components/NamePromptModal';
 import { PreferencesModal } from './components/PreferencesModal';
 import { Sidebar, type SidebarAction } from './components/Sidebar';
 import { useGameSocket, type SavedSession } from './hooks/useGameSocket';
+import { isRejoinSeatGone, readRejoinSeat, saveRejoinSeat } from './rejoin';
 import { playTone } from './sfx';
 
 const NAME_ADJECTIVES = ['Sneaky', 'Speedy', 'Lucky', 'Bold', 'Chill', 'Wild', 'Clever', 'Swift', 'Sunny', 'Funky'];
@@ -72,6 +73,7 @@ function parseUrlRoomCode(): string | null {
 export function App() {
   const initialRoomCode = useMemo(() => parseUrlRoomCode(), []);
   const [session, setSession] = useState<SavedSession | null>(() => readSavedSession());
+  const [rejoinSeat, setRejoinSeat] = useState<SavedSession | null>(() => readRejoinSeat());
   const [activeRoomsCount, setActiveRoomsCount] = useState(0);
   const [toast, setToast] = useState<string | null>(null);
 
@@ -118,6 +120,11 @@ export function App() {
     copiedNoticeTimer.current = window.setTimeout(() => setCopiedNotice(null), 4000);
   }, []);
 
+  const updateRejoinSeat = useCallback((seat: SavedSession | null) => {
+    saveRejoinSeat(seat);
+    setRejoinSeat(seat);
+  }, []);
+
   const clearSession = useCallback(() => {
     saveSession(null);
     setSession(null);
@@ -126,12 +133,18 @@ export function App() {
     setInfoModal(null);
   }, []);
 
+  // Kicked, or the server no longer knows this seat: there is nothing to rejoin.
+  const handleSessionInvalid = useCallback(() => {
+    if (rejoinSeat?.roomCode === session?.roomCode) updateRejoinSeat(null);
+    clearSession();
+  }, [rejoinSeat, session, updateRejoinSeat, clearSession]);
+
   const handleChatSound = useCallback(() => playTone('chat', muted), [muted]);
 
   const { game, connected, chatMessages, floatingReactions, clockOffsetMs, emitWithAck, resetRoomState } = useGameSocket({
     session,
     onToast: showToast,
-    onSessionInvalid: clearSession,
+    onSessionInvalid: handleSessionInvalid,
     onChatMessage: handleChatSound,
   });
 
@@ -213,9 +226,40 @@ export function App() {
       .catch(() => {});
   }, [game]);
 
+  const rejoinRoom = (seat: SavedSession) => {
+    setPlayModalOpen(false);
+    setJoinCodeOpen(false);
+    setNamePromptAction(null);
+    setAuthPage(null);
+    setError(null);
+    setDisplayName(seat.displayName);
+    saveSession(seat);
+    setSession(seat);
+    window.history.replaceState({}, '', `/room/${seat.roomCode}`);
+  };
+
+  // Hide the rejoin banner once the room has expired or its match is over.
+  useEffect(() => {
+    if (!rejoinSeat || session) return;
+    let cancelled = false;
+    fetch(`/api/v1/rooms/${encodeURIComponent(rejoinSeat.roomCode)}/preview`)
+      .then(isRejoinSeatGone)
+      .then((gone) => {
+        if (gone && !cancelled) updateRejoinSeat(null);
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, [rejoinSeat, session, updateRejoinSeat]);
+
   // Pre-validate /room/ABCDEF URL links before asking for a player name.
   useEffect(() => {
     if (!initialRoomCode || session) return;
+    if (rejoinSeat?.roomCode === initialRoomCode) {
+      rejoinRoom(rejoinSeat);
+      return;
+    }
     let cancelled = false;
     fetch(`/api/v1/rooms/${encodeURIComponent(initialRoomCode)}/preview`)
       .then(async (r) => {
@@ -290,6 +334,8 @@ export function App() {
     setError(null);
     const code = joinCode.trim().toUpperCase();
     if (!/^[A-Z]{6}$/.test(code)) return setError('Enter a 6-letter room code (A–Z).');
+    // A held seat stays valid even when the room is full, locked, or mid-match.
+    if (rejoinSeat?.roomCode === code) return rejoinRoom(rejoinSeat);
 
     const validatePreview = (data: RoomPreviewResponse) => {
       if (data.locked) throw new Error('Room is locked by the host.');
@@ -368,6 +414,7 @@ export function App() {
   };
 
   const leaveRoom = () => {
+    updateRejoinSeat(game?.phase === 'GAME_OVER' ? null : session);
     resetRoomState();
     clearSession();
     window.history.replaceState({}, '', '/');
@@ -465,6 +512,9 @@ export function App() {
           <p className="text-[13.5px] text-[#c5c5c5] leading-snug">
             Are you sure you want to leave room <strong className="font-mono text-white tracking-wider">{game?.roomCode ?? session?.roomCode}</strong>?
           </p>
+          {game?.phase !== 'GAME_OVER' && (
+            <p className="text-[12.5px] text-[#9e9e9e] leading-snug">Your seat is kept. You can rejoin from the home page on this device.</p>
+          )}
         </div>
         <div className="flex items-center gap-2.5 pt-1">
           <button type="button" onClick={() => setConfirmLeaveOpen(false)} className="flex-1 rounded-[4px] border border-white/25 hover:border-white text-[#d4d4d4] hover:text-white py-2.5 text-[12.5px] font-bold uppercase cursor-pointer">
@@ -712,6 +762,31 @@ export function App() {
                   <span className="text-[#9e9e9e] text-[14.5px]">(Finnish for &quot;Lizard&quot;)</span> is a{' '}
                   <span className="underline underline-offset-[3px]">private</span> online card game where your goal is to win piles exactly as many times as you predict.
                 </p>
+
+                {rejoinSeat && (
+                  <div className="mb-5 max-w-[440px] rounded-[5px] border border-[#00a800] bg-[#00a800]/10 p-4 flex flex-wrap items-center justify-between gap-3">
+                    <p className="text-[14px] text-white">
+                      Your seat in room <strong className="font-mono tracking-wider">{rejoinSeat.roomCode}</strong> is still open.
+                    </p>
+                    <div className="flex items-center gap-2">
+                      <button
+                        type="button"
+                        onClick={() => rejoinRoom(rejoinSeat)}
+                        className="rounded-[4px] bg-[#00a800] hover:bg-[#00c400] text-white px-4 py-2.5 text-[13px] font-bold uppercase cursor-pointer"
+                      >
+                        Rejoin Game
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => updateRejoinSeat(null)}
+                        aria-label="Dismiss rejoin"
+                        className="px-2 py-2 text-[#b5b5b5] hover:text-white cursor-pointer bg-transparent border-0"
+                      >
+                        ×
+                      </button>
+                    </div>
+                  </div>
+                )}
 
                 <div className="flex flex-wrap gap-3.5 mb-5">
                   <button
