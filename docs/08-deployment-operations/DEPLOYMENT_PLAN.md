@@ -36,7 +36,7 @@ Defines lean, repeatable deployment workflows for development, staging, and prod
 
 ### Public address on Vercel (`vercel.json`)
 
-Players use `https://lisko.vercel.app`. Vercel serves the SPA and proxies `/api/*` and `/socket.io/` to `https://lisko.onrender.com`, so the browser still sees one origin (`ADR-009`) and auth cookies stay first-party. If the Render address changes, update `vercel.json`; if the public address changes, update `CORS_ORIGIN` in the `Dockerfile`.
+Players use `https://lisko.vercel.app`. Vercel serves the SPA and proxies `/api/*` to `https://lisko.onrender.com`, so auth cookies stay first-party. The Vercel build variable `VITE_SOCKET_URL` connects Socket.IO directly to Render; if it is unset, `/socket.io/` is proxied too. If the Render address changes, update `vercel.json` and `VITE_SOCKET_URL`; if the public address changes, update `CORS_ORIGIN` in the `Dockerfile`.
 
 > [!WARNING]
 > Without those rewrites, deploying only `apps/web/dist` to a static host (e.g. Vercel) loads the home page, but `/api/*`, `/socket.io/*` and `/room/CODE` return 404, so rooms cannot be created.
