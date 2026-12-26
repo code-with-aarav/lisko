@@ -25,7 +25,7 @@ import {
   generateToken,
   sha256,
 } from './crypto.js';
-import type { PersistenceStore } from './db.js';
+import type { PersistenceStore, RoomSnapshotRecord } from './db.js';
 
 export interface ActiveRoom {
   code: string;
@@ -95,52 +95,71 @@ export class RoomManager {
     const snapshots = await this.db.loadRoomSnapshots();
     const now = Date.now();
     for (const snap of snapshots) {
-      const state = structuredClone(snap.state);
-      for (const p of state.players) p.connected = false;
-      const room: ActiveRoom = {
-        code: snap.roomCode.toUpperCase(),
-        state,
-        sessions: new Map(snap.sessions),
-        sockets: new Map(),
-        avatars: new Map(snap.avatars),
-        chatHistory: snap.chatHistory.slice(-MAX_CHAT_HISTORY),
-        hostTimer: null,
-        trickTimer: null,
-        promptTimer: null,
-        turnTimer: null,
-        turnExpiresAt: null,
-        snapshotTimer: null,
-        snapshotDirty: false,
-        lastActivityAt: snap.updatedAt || now,
-      };
-      this.rooms.set(room.code, room);
+      try {
+        await this.restoreRoom(snap, now);
+      } catch (err) {
+        // One unreadable snapshot must not stop the server from starting.
+        const code = snap.roomCode.toUpperCase();
+        const broken = this.rooms.get(code);
+        if (broken) this.clearTimers(broken);
+        this.rooms.delete(code);
+        console.error(
+          JSON.stringify({
+            event: 'room_restore_failed',
+            roomCode: code,
+            error: err instanceof Error ? err.message : String(err),
+          })
+        );
+      }
+    }
+  }
 
-      // Recover interrupted phases immediately on boot.
-      const prevPhase = room.state.phase;
-      let changed = false;
-      if (room.state.phase === 'AWAITING_PROMPT' && room.state.pendingPrompt && room.state.pendingPrompt.expiresAt <= now) {
-        const res = resolvePromptTimeout(room.state, this.rng, now);
-        if (res.ok && res.state !== room.state) {
-          room.state = res.state;
-          changed = true;
-        }
-      }
-      if (room.state.phase === 'TRICK_RESOLUTION') {
-        const res = completeTrickHold(room.state, now);
-        if (res.ok && res.state !== room.state) {
-          room.state = res.state;
-          changed = true;
-        }
-      }
+  private async restoreRoom(snap: RoomSnapshotRecord, now: number): Promise<void> {
+    const state = structuredClone(snap.state);
+    for (const p of state.players) p.connected = false;
+    const room: ActiveRoom = {
+      code: snap.roomCode.toUpperCase(),
+      state,
+      sessions: new Map(snap.sessions),
+      sockets: new Map(),
+      avatars: new Map(snap.avatars),
+      chatHistory: snap.chatHistory.slice(-MAX_CHAT_HISTORY),
+      hostTimer: null,
+      trickTimer: null,
+      promptTimer: null,
+      turnTimer: null,
+      turnExpiresAt: null,
+      snapshotTimer: null,
+      snapshotDirty: false,
+      lastActivityAt: snap.updatedAt || now,
+    };
+    this.rooms.set(room.code, room);
 
-      if (room.state.phase === 'GAME_OVER' && prevPhase !== 'GAME_OVER') {
-        void this.saveCompletedMatchWithRetry(room.state);
+    // Recover interrupted phases immediately on boot.
+    const prevPhase = room.state.phase;
+    let changed = false;
+    if (room.state.phase === 'AWAITING_PROMPT' && room.state.pendingPrompt && room.state.pendingPrompt.expiresAt <= now) {
+      const res = resolvePromptTimeout(room.state, this.rng, now);
+      if (res.ok && res.state !== room.state) {
+        room.state = res.state;
+        changed = true;
       }
-      this.armPhaseTimers(room);
-      if (changed) {
-        room.snapshotDirty = true;
-        await this.flushSnapshot(room);
+    }
+    if (room.state.phase === 'TRICK_RESOLUTION') {
+      const res = completeTrickHold(room.state, now);
+      if (res.ok && res.state !== room.state) {
+        room.state = res.state;
+        changed = true;
       }
+    }
+
+    if (room.state.phase === 'GAME_OVER' && prevPhase !== 'GAME_OVER') {
+      void this.saveCompletedMatchWithRetry(room.state);
+    }
+    this.armPhaseTimers(room);
+    if (changed) {
+      room.snapshotDirty = true;
+      await this.flushSnapshot(room);
     }
   }
 
@@ -255,6 +274,7 @@ export class RoomManager {
         room.hostTimer = null;
       }
     }
+    this.armHostFailover(room);
     room.lastActivityAt = Date.now();
     // Send chat history once to the joining/reconnecting socket and broadcast a single game:state snapshot.
     this.io?.to(socketId).emit('room:chat_history', room.chatHistory);
@@ -267,22 +287,27 @@ export class RoomManager {
     const p = room.state.players.find((pl) => pl.id === playerId);
     if (p) {
       p.connected = false;
-      if (p.isHost && !room.hostTimer) {
-        room.hostTimer = setTimeout(() => {
-          room.hostTimer = null;
-          this.transferHostIfNeeded(room);
-        }, this.hostFailoverMs);
-        room.hostTimer.unref();
-      }
     }
+    this.armHostFailover(room);
     room.lastActivityAt = Date.now();
     this.broadcastState(room);
   }
 
+  /** Also armed when a player returns to a room whose host is still away (all left, or server restarted). */
+  private armHostFailover(room: ActiveRoom): void {
+    const host = room.state.players.find((p) => p.isHost);
+    if (room.hostTimer || (host && room.sockets.has(host.id))) return;
+    room.hostTimer = setTimeout(() => {
+      room.hostTimer = null;
+      this.transferHostIfNeeded(room);
+    }, this.hostFailoverMs);
+    room.hostTimer.unref();
+  }
+
   private transferHostIfNeeded(room: ActiveRoom): void {
     const host = room.state.players.find((p) => p.isHost);
-    if (host?.connected) return;
-    const next = room.state.players.find((p) => p.connected && p.id !== host?.id);
+    if (host && room.sockets.has(host.id)) return;
+    const next = room.state.players.find((p) => room.sockets.has(p.id) && p.id !== host?.id);
     if (!next) return;
     if (host) host.isHost = false;
     next.isHost = true;
@@ -312,24 +337,44 @@ export class RoomManager {
     const targetIdx = room.state.players.findIndex((p) => p.id === targetPlayerId);
     if (targetIdx === -1) return { ok: false, code: 'INVALID_PAYLOAD', message: 'Player not found.' };
 
-    const state = structuredClone(room.state);
-    state.players.splice(targetIdx, 1);
-    state.players.forEach((p, idx) => { p.seatIndex = idx; });
-    state.stateVersion += 1;
-
-    for (const [hash, pid] of room.sessions.entries()) {
-      if (pid === targetPlayerId) room.sessions.delete(hash);
-    }
     const kickedSocketId = room.sockets.get(targetPlayerId);
     if (kickedSocketId && this.io) {
       this.io.to(kickedSocketId).emit('room:kicked', { message: 'Removed from room by host.' });
       this.io.sockets.sockets.get(kickedSocketId)?.disconnect(true);
     }
-    room.sockets.delete(targetPlayerId);
-    room.avatars.delete(targetPlayerId);
-
+    const state = this.withoutSeat(room, targetPlayerId);
     this.commit(room, state);
     return { ok: true, state };
+  }
+
+  /**
+   * Leaving the lobby frees the seat. Mid-match, or as the last player, the seat stays reserved
+   * so the player can rejoin (FR-041).
+   */
+  leaveRoom(room: ActiveRoom, playerId: string): EngineResult {
+    if (room.state.phase !== 'LOBBY' || room.state.players.length < 2) return { ok: true, state: room.state };
+    const state = this.withoutSeat(room, playerId);
+    if (!state.players.some((p) => p.isHost)) {
+      const next = state.players.find((p) => room.sockets.has(p.id)) ?? state.players[0]!;
+      next.isHost = true;
+    }
+    this.commit(room, state);
+    this.armHostFailover(room);
+    return { ok: true, state };
+  }
+
+  /** Drops the player's session, socket and avatar, and returns the lobby state without their seat. */
+  private withoutSeat(room: ActiveRoom, playerId: string): GameState {
+    const state = structuredClone(room.state);
+    state.players = state.players.filter((p) => p.id !== playerId);
+    state.players.forEach((p, idx) => { p.seatIndex = idx; });
+    state.stateVersion += 1;
+    for (const [hash, pid] of room.sessions.entries()) {
+      if (pid === playerId) room.sessions.delete(hash);
+    }
+    room.sockets.delete(playerId);
+    room.avatars.delete(playerId);
+    return state;
   }
 
   startMatch(room: ActiveRoom, actorId: string): EngineResult {

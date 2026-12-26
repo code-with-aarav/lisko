@@ -109,7 +109,8 @@ export function useGameSocket({ session, onToast, onSessionInvalid, onChatMessag
       socket.disconnect();
       socketRef.current = null;
     };
-  }, [session?.roomCode, session?.sessionToken, resetRoomState]);
+    // Renaming only changes displayName, which must not reconnect the socket.
+  }, [session?.roomCode, session?.sessionToken, resetRoomState]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const emitWithAck = useCallback((event: string, payload: unknown) => {
     const socket = socketRef.current;

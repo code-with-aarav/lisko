@@ -32,7 +32,7 @@ Defines lean, repeatable deployment workflows for development, staging, and prod
 
 1. Render Dashboard → **New → Blueprint** → select this repository.
 2. Enter `DATABASE_URL` (Supabase **Session pooler** URI) and `DATABASE_CA_CERT` (Supabase CA PEM). Never commit either value.
-3. Verify `/api/v1/ready` returns `{"ok":true,"db":"ok"}`, then create a room and join it from a second device.
+3. Verify `/api/v1/ready` returns `{"ok":true,"db":"ok"}` (`"db":"memory"` means `DATABASE_URL` is missing and nothing is saved), then create a room and join it from a second device.
 
 ### Public address on Vercel (`vercel.json`)
 

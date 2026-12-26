@@ -13,6 +13,8 @@ export interface RoomSnapshotRecord {
 }
 
 export interface PersistenceStore {
+  /** True when nothing is persisted (no DATABASE_URL). */
+  inMemory?: boolean;
   init(): Promise<void>;
   ping(): Promise<boolean>;
   saveCompletedMatch(state: GameState): Promise<void>;
@@ -119,6 +121,7 @@ export function buildMatchRecord(state: GameState) {
 export function createPersistenceStore(databaseUrl: string | undefined): PersistenceStore {
   if (!databaseUrl) {
     return {
+      inMemory: true,
       async init() {},
       async ping() {
         return true;
@@ -145,6 +148,11 @@ export function createPersistenceStore(databaseUrl: string | undefined): Persist
   const pool = new pg.Pool({
     connectionString: databaseUrl,
     ...(needsSsl ? { ssl: { rejectUnauthorized, ...(ca ? { ca } : {}) } } : {}),
+  });
+
+  // An idle pooled connection dropped by the database emits 'error'; unhandled, it would crash the server.
+  pool.on('error', (err) => {
+    console.error(JSON.stringify({ event: 'db_pool_error', error: err.message }));
   });
 
   const authRepo: AuthRepo = {
@@ -224,8 +232,8 @@ export function createPersistenceStore(databaseUrl: string | undefined): Persist
       const applied = new Set(appliedRes.rows.map((r) => r.version));
       for (const m of MIGRATIONS) {
         if (applied.has(m.version)) continue;
-        await pool.query(m.sql);
-        await pool.query(`INSERT INTO schema_migrations (version) VALUES ($1) ON CONFLICT DO NOTHING`, [m.version]);
+        // One multi-statement query runs as a single transaction, so a migration is never half applied.
+        await pool.query(`${m.sql}\nINSERT INTO schema_migrations (version) VALUES (${m.version}) ON CONFLICT DO NOTHING;`);
       }
     },
     async saveCompletedMatch(state: GameState) {
@@ -253,7 +261,8 @@ export function createPersistenceStore(databaseUrl: string | undefined): Persist
            sessions_json = EXCLUDED.sessions_json,
            avatars_json = EXCLUDED.avatars_json,
            chat_json = EXCLUDED.chat_json,
-           updated_at = EXCLUDED.updated_at`,
+           updated_at = EXCLUDED.updated_at
+         WHERE room_snapshots.updated_at <= EXCLUDED.updated_at`,
         [
           snapshot.roomCode,
           JSON.stringify(snapshot.state),

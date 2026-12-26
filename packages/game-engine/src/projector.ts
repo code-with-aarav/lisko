@@ -90,7 +90,7 @@ export function projectForSeat(state: GameState, viewerPlayerId: string): Saniti
         ...(p.lives !== undefined ? { lives: p.lives } : {}),
         ...(p.eliminated !== undefined ? { eliminated: p.eliminated } : {}),
         ...(p.team !== undefined ? { team: p.team } : {}),
-        ...(p.riskUsed !== undefined ? { riskUsed: p.riskUsed } : {}),
+        ...(p.riskUsed !== undefined ? { riskUsed: hideRisk && p.riskingThisRound ? false : p.riskUsed } : {}),
         ...(p.riskingThisRound !== undefined ? { riskingThisRound: hideRisk ? false : p.riskingThisRound } : {}),
         ...(p.exactStreak !== undefined ? { exactStreak: p.exactStreak } : {}),
         ...(p.completedChallenges ? { completedChallenges: [...p.completedChallenges] } : {}),

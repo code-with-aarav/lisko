@@ -26,6 +26,10 @@ All notable changes are recorded here ([Keep a Changelog](https://keepachangelog
 - **Deployment:** `render.yaml` Blueprint running the existing `Dockerfile` as one same-origin service (`ADR-009`). `vercel.json` makes `lisko.vercel.app` the public address by proxying `/api` and `/socket.io` to that service and serving `/room/CODE` links.
 
 ### Fixed
+- **Rules:** a stolen card no longer overwrites the victim's `Raccoon` slot (`ENG-011`); `Secret risking` no longer leaks through `riskUsed` (`ENG-012`); `Twister` keeps the round-starter flag on the right player (`ENG-013`); `Battle Royale` ranks the survivor first (`ENG-014`); a fully destroyed pile is no longer blamed on `Salamander` (`ENG-015`).
+- **Server:** request limits follow the real player on Render (`SEC-008`); JSON errors for bad JSON and malformed cookies (`BE-008`); `/ready` reports `memory` without a database (`BE-009`); host passes on when players return but the host does not (`BE-010`); dropped database connections no longer crash the server (`BE-011`); leaving a lobby frees the seat (`BE-012`, `FR-042`); one corrupt saved room no longer blocks startup (`BE-013`); missing assets and API paths return `404` (`BE-014`); migrations apply atomically.
+- **Web:** invite links work while another room is stored; eliminated `Battle Royale` players see neutral round results; Vercel pages send the same kinds of security headers as the server.
+- **Dependencies:** `zod` 4, `vitest` 4, `jsdom` 30 and `vite` 6.4.6 clear all 18 advisories reported by `pnpm audit`.
 - Create/join/login on a host without the game server now shows a clear "Game server is not reachable" message instead of a raw JSON parse error.
 - `Anaconda` hidden-card `eventLog`/prompt leaks and deferred reveal queue (`ENG-001`, `ENG-002`, `SEC-001`).
 - `Battle Royale` Round 11+ Hook Rule against active hand size (`ENG-003`).

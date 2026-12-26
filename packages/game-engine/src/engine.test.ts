@@ -342,7 +342,7 @@ describe('Full 10-Round Fuzz Simulation (All 18 Specials Enabled)', () => {
       expect(s.roundNumber).toBe(10);
       expect(s.players.every((p) => p.roundScores.length === 10)).toBe(true);
     }
-  });
+  }, 60_000); // CPU-bound: takes about 10 s on a slow laptop
 });
 
 describe('Owner-Locked Special Rules & Room Challenges', () => {

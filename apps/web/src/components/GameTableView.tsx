@@ -162,9 +162,10 @@ export function GameTableView({
         exactBids: p.roundScores.filter((r) => r.bid === r.tricksWon).length,
         rank: 1,
       }))
-      .sort((a, b) => b.score - a.score || b.exactBids - a.exactBids || a.name.localeCompare(b.name));
+      .sort((a, b) => Number(a.eliminated ?? false) - Number(b.eliminated ?? false) || b.score - a.score || b.exactBids - a.exactBids || a.name.localeCompare(b.name));
     for (let i = 1; i < rows.length; i++) {
-      rows[i]!.rank = rows[i]!.score === rows[i - 1]!.score ? rows[i - 1]!.rank : i + 1;
+      const tied = rows[i]!.score === rows[i - 1]!.score && Boolean(rows[i]!.eliminated) === Boolean(rows[i - 1]!.eliminated);
+      rows[i]!.rank = tied ? rows[i - 1]!.rank : i + 1;
     }
     return rows;
   }, [game.players]);
@@ -881,7 +882,9 @@ export function GameTableView({
             {game.phase === 'TRICK_RESOLUTION' && game.lastTrickResult && (
               <div className="px-4 py-3 text-[13px] font-bold text-white uppercase">
                 {game.lastTrickResult.voided
-                  ? 'Salamander voided the pile — no winner!'
+                  ? game.pile.some((e) => !e.destroyed && e.card?.specialId === 'salamander')
+                    ? 'Salamander voided the pile — no winner!'
+                    : 'Every card was destroyed — no winner!'
                   : `${game.players.find((p) => p.id === game.lastTrickResult?.winnerId)?.name ?? 'Player'} won (+${game.lastTrickResult.tricksAwarded} trick${game.lastTrickResult.tricksAwarded === 1 ? '' : 's'})`}
               </div>
             )}

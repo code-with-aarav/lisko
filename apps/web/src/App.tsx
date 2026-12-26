@@ -72,7 +72,14 @@ function parseUrlRoomCode(): string | null {
 
 export function App() {
   const initialRoomCode = useMemo(() => parseUrlRoomCode(), []);
-  const [session, setSession] = useState<SavedSession | null>(() => readSavedSession());
+  const [session, setSession] = useState<SavedSession | null>(() => {
+    const saved = readSavedSession();
+    if (!saved || !initialRoomCode || saved.roomCode === initialRoomCode) return saved;
+    // Opened an invite to another room: follow the link and keep the old seat for rejoining.
+    if (readRejoinSeat()?.roomCode !== initialRoomCode) saveRejoinSeat(saved);
+    saveSession(null);
+    return null;
+  });
   const [rejoinSeat, setRejoinSeat] = useState<SavedSession | null>(() => readRejoinSeat());
   const [activeRoomsCount, setActiveRoomsCount] = useState(0);
   const [toast, setToast] = useState<string | null>(null);
@@ -313,14 +320,12 @@ export function App() {
       const last = myP?.roundScores[myP.roundScores.length - 1];
       if (last && last.delta > 0) triggerConfetti();
     } else if (game.phase === 'GAME_OVER') {
-      const topScore = Math.max(...game.players.map((p) => p.score));
-      const myP = game.players.find((p) => p.id === game.myId);
-      if (myP && myP.score === topScore) triggerConfetti();
+      if (game.standings?.find((s) => s.playerId === game.myId)?.rank === 1) triggerConfetti();
     } else if (game.turnPlayerId === game.myId && lastTurnRef.current !== game.myId && (game.phase === 'CALLING' || game.phase === 'PLAYING_TRICK')) {
       playTone('turn', muted);
     }
     lastTurnRef.current = game.turnPlayerId;
-  }, [game?.phase, game?.turnPlayerId, game?.stateVersion, muted, triggerConfetti]);
+  }, [game?.phase, game?.turnPlayerId, game?.stateVersion, muted, triggerConfetti]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const handleCreateRoom = () => {
     setPlayModalOpen(false);
@@ -413,8 +418,12 @@ export function App() {
     }
   };
 
+  // In a lobby with other players, leaving gives the seat up; otherwise it stays reserved.
+  const leavingFreesSeat = connected && game?.phase === 'LOBBY' && game.players.length > 1;
   const leaveRoom = () => {
-    updateRejoinSeat(game?.phase === 'GAME_OVER' ? null : session);
+    setConfirmLeaveOpen(false);
+    if (leavingFreesSeat) emitWithAck('room:leave', { roomCode: game.roomCode });
+    updateRejoinSeat(leavingFreesSeat || game?.phase === 'GAME_OVER' ? null : session);
     resetRoomState();
     clearSession();
     window.history.replaceState({}, '', '/');
@@ -513,7 +522,11 @@ export function App() {
             Are you sure you want to leave room <strong className="font-mono text-white tracking-wider">{game?.roomCode ?? session?.roomCode}</strong>?
           </p>
           {game?.phase !== 'GAME_OVER' && (
-            <p className="text-[12.5px] text-[#9e9e9e] leading-snug">Your seat is kept. You can rejoin from the home page on this device.</p>
+            <p className="text-[12.5px] text-[#9e9e9e] leading-snug">
+              {leavingFreesSeat
+                ? 'Your seat opens up for someone else. You can join again with the room code.'
+                : 'Your seat is kept. You can rejoin from the home page on this device.'}
+            </p>
           )}
         </div>
         <div className="flex items-center gap-2.5 pt-1">

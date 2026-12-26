@@ -137,6 +137,10 @@ export async function createGameServer(opts?: {
       handle(KickPlayerPayloadSchema, (d) => rooms.kickPlayer(room, playerId, d.targetPlayerId), raw, ack)
     );
 
+    socket.on('room:leave', (raw, ack) =>
+      handle(RoomOnlyPayloadSchema, () => rooms.leaveRoom(room, playerId), raw, ack)
+    );
+
     socket.on('room:avatar', (raw, ack) =>
       handle(SetAvatarPayloadSchema, (d) => rooms.setAvatar(room, playerId, d.avatarId), raw, ack, {
         key: 'room:avatar',

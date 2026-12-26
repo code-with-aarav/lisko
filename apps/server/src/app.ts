@@ -1,4 +1,5 @@
 import fs from 'node:fs';
+import { isIP } from 'node:net';
 import path from 'node:path';
 import express, { type Request, type Response, type NextFunction } from 'express';
 import {
@@ -23,7 +24,12 @@ function parseCookies(header: string | undefined): Record<string, string> {
   for (const part of header.split(';')) {
     const idx = part.indexOf('=');
     if (idx === -1) continue;
-    out[part.slice(0, idx).trim()] = decodeURIComponent(part.slice(idx + 1).trim());
+    const raw = part.slice(idx + 1).trim();
+    try {
+      out[part.slice(0, idx).trim()] = decodeURIComponent(raw);
+    } catch {
+      // Malformed cookie: ignore it instead of failing the request.
+    }
   }
   return out;
 }
@@ -50,6 +56,30 @@ function isOriginAllowed(req: Request, corsOrigin: string): boolean {
   return candidate === corsOrigin || candidate === expectedSameOrigin;
 }
 
+/**
+ * On Render every request arrives through its edge, so `req.ip` is a rotating internal address.
+ * The player's address is the first X-Forwarded-For entry (set by Vercel or by Render's edge).
+ * A direct caller can forge that entry, so limiters also cap the unforgeable connecting address.
+ */
+const EDGE_LIMIT_FACTOR = 10;
+
+function behindRender(): boolean {
+  return process.env.RENDER === 'true';
+}
+
+export function getClientIp(req: Request): string {
+  if (behindRender()) {
+    const first = req.get('x-forwarded-for')?.split(',')[0]?.trim() ?? '';
+    if (isIP(first)) return first;
+  }
+  return req.ip ?? 'unknown';
+}
+
+function getEdgeKey(req: Request): string | null {
+  const edge = behindRender() ? (req.get('cf-connecting-ip')?.trim() ?? '') : '';
+  return isIP(edge) ? `edge:${edge}` : null;
+}
+
 interface Bucket {
   count: number;
   resetAt: number;
@@ -66,19 +96,22 @@ export function createRateLimiter(maxRequests: number, windowMs: number) {
   timer.unref();
 
   const middleware = (req: Request, res: Response, next: NextFunction): void => {
-    const key = req.ip ?? 'unknown';
     const now = Date.now();
-    const b = buckets.get(key);
-    if (!b || now >= b.resetAt) {
-      buckets.set(key, { count: 1, resetAt: now + windowMs });
-      next();
-      return;
-    }
-    if (b.count >= maxRequests) {
+    const take = (key: string, max: number): boolean => {
+      const b = buckets.get(key);
+      if (!b || now >= b.resetAt) {
+        buckets.set(key, { count: 1, resetAt: now + windowMs });
+        return true;
+      }
+      if (b.count >= max) return false;
+      b.count += 1;
+      return true;
+    };
+    const edgeKey = getEdgeKey(req);
+    if ((edgeKey && !take(edgeKey, maxRequests * EDGE_LIMIT_FACTOR)) || !take(getClientIp(req), maxRequests)) {
       res.status(429).json({ code: 'RATE_LIMITED', message: 'Too many requests, please wait.' });
       return;
     }
-    b.count += 1;
     next();
   };
 
@@ -129,17 +162,27 @@ export function createApp(
   auth: AuthService,
   corsOrigin: string,
   staticDir?: string,
-  db?: Pick<PersistenceStore, 'ping'>
+  db?: Pick<PersistenceStore, 'ping' | 'inMemory'>
 ) {
-  const failedJoinLimiter = createFailedAttemptLimiter(10, 60_000);
+  const failedClientLimiter = createFailedAttemptLimiter(10, 60_000);
+  const failedEdgeLimiter = createFailedAttemptLimiter(10 * EDGE_LIMIT_FACTOR, 60_000);
+  const failedJoinLimiter = {
+    isBlocked(req: Request): boolean {
+      const edgeKey = getEdgeKey(req);
+      return failedClientLimiter.isBlocked(getClientIp(req)) || (edgeKey !== null && failedEdgeLimiter.isBlocked(edgeKey));
+    },
+    recordFailure(req: Request): void {
+      const edgeKey = getEdgeKey(req);
+      failedClientLimiter.recordFailure(getClientIp(req));
+      if (edgeKey) failedEdgeLimiter.recordFailure(edgeKey);
+    },
+  };
   const app = express();
   app.disable('x-powered-by');
   const trustProxy = parseTrustProxy(process.env.TRUST_PROXY);
   if (trustProxy !== undefined) {
     app.set('trust proxy', trustProxy);
   }
-  app.use(express.json({ limit: '16kb' }));
-
   const csp = [
     "default-src 'self'",
     "script-src 'self'",
@@ -166,12 +209,14 @@ export function createApp(
       res.setHeader('Access-Control-Allow-Headers', 'Content-Type');
       res.setHeader('Access-Control-Allow-Methods', 'GET,POST,PATCH,OPTIONS');
     }
+    if (req.path.startsWith('/api/')) res.setHeader('Cache-Control', 'no-store');
     if (req.method === 'OPTIONS') {
       res.status(204).end();
       return;
     }
     next();
   });
+  app.use(express.json({ limit: '16kb' }));
 
   const requireSameOrigin = (req: Request, res: Response, next: NextFunction): void => {
     if (!isOriginAllowed(req, corsOrigin)) {
@@ -187,7 +232,7 @@ export function createApp(
 
   app.get('/api/v1/ready', async (_req, res) => {
     const ok = db ? await db.ping() : true;
-    res.status(ok ? 200 : 503).json({ ok, db: ok ? 'ok' : 'unavailable' });
+    res.status(ok ? 200 : 503).json({ ok, db: !ok ? 'unavailable' : db?.inMemory ? 'memory' : 'ok' });
   });
 
   app.post('/api/v1/auth/register', createRateLimiter(15, 10 * 60_000), async (req, res) => {
@@ -256,7 +301,7 @@ export function createApp(
       res.status(400).json({ code: 'INVALID_PAYLOAD', message: parsed.error.issues[0]?.message ?? 'Invalid input' });
       return;
     }
-    const created = rooms.createRoom(parsed.data.displayName, parsed.data.avatarId, req.ip ?? 'unknown');
+    const created = rooms.createRoom(parsed.data.displayName, parsed.data.avatarId, getClientIp(req));
     if (!created.ok) {
       res.status(429).json({ code: created.code, message: created.message });
       return;
@@ -269,20 +314,19 @@ export function createApp(
   });
 
   app.get('/api/v1/rooms/:code/preview', createRateLimiter(60, 60_000), (req, res) => {
-    const ipKey = req.ip ?? 'unknown';
-    if (failedJoinLimiter.isBlocked(ipKey)) {
+    if (failedJoinLimiter.isBlocked(req)) {
       res.status(429).json({ code: 'RATE_LIMITED', message: 'Too many failed room lookups. Please wait a minute.' });
       return;
     }
     const codeParsed = RoomCodeSchema.safeParse(req.params.code);
     if (!codeParsed.success) {
-      failedJoinLimiter.recordFailure(ipKey);
+      failedJoinLimiter.recordFailure(req);
       res.status(400).json({ code: 'ROOM_NOT_FOUND', message: 'Invalid room code.' });
       return;
     }
     const room = rooms.getRoom(codeParsed.data);
     if (!room) {
-      failedJoinLimiter.recordFailure(ipKey);
+      failedJoinLimiter.recordFailure(req);
       res.status(404).json({ code: 'ROOM_NOT_FOUND', message: 'Room not found or expired.' });
       return;
     }
@@ -297,26 +341,25 @@ export function createApp(
   });
 
   app.post('/api/v1/rooms/:code/join', (req, res) => {
-    const ipKey = req.ip ?? 'unknown';
-    if (failedJoinLimiter.isBlocked(ipKey)) {
+    if (failedJoinLimiter.isBlocked(req)) {
       res.status(429).json({ code: 'RATE_LIMITED', message: 'Too many failed join attempts. Please wait a minute.' });
       return;
     }
     const codeParsed = RoomCodeSchema.safeParse(req.params.code);
     if (!codeParsed.success) {
-      failedJoinLimiter.recordFailure(ipKey);
+      failedJoinLimiter.recordFailure(req);
       res.status(400).json({ code: 'ROOM_NOT_FOUND', message: 'Room code must be 6 letters (A–Z).' });
       return;
     }
     const bodyParsed = JoinRoomBodySchema.safeParse(req.body);
     if (!bodyParsed.success) {
-      failedJoinLimiter.recordFailure(ipKey);
+      failedJoinLimiter.recordFailure(req);
       res.status(400).json({ code: 'INVALID_PAYLOAD', message: bodyParsed.error.issues[0]?.message ?? 'Invalid input' });
       return;
     }
     const joined = rooms.joinRoom(codeParsed.data, bodyParsed.data);
     if (!joined.ok) {
-      failedJoinLimiter.recordFailure(ipKey);
+      failedJoinLimiter.recordFailure(req);
       const status = joined.code === 'ROOM_NOT_FOUND' ? 404 : 409;
       res.status(status).json({ code: joined.code, message: joined.message });
       return;
@@ -328,15 +371,38 @@ export function createApp(
     res.status(404).json({ code: 'NOT_FOUND', message: 'API route not found.' });
   });
 
+  app.use('/api', (_req, res) => {
+    res.status(404).json({ code: 'NOT_FOUND', message: 'Not found.' });
+  });
+
   if (staticDir) {
     const resolved = path.resolve(staticDir);
     if (fs.existsSync(resolved)) {
       app.use(express.static(resolved));
+      // A missing script must be a 404, not the HTML page.
+      app.use('/assets', (_req, res) => {
+        res.status(404).type('text/plain').send('Not found');
+      });
       app.get('/{*splat}', (_req, res) => {
         res.sendFile(path.join(resolved, 'index.html'));
       });
     }
   }
+
+  // Always answer with JSON: the web client cannot read Express's default HTML error page.
+  app.use((err: unknown, _req: Request, res: Response, next: NextFunction) => {
+    if (res.headersSent) {
+      next(err);
+      return;
+    }
+    const status = Number((err as { status?: unknown } | null)?.status);
+    if (status >= 400 && status < 500) {
+      res.status(status).json({ code: 'INVALID_PAYLOAD', message: 'Request could not be read.' });
+      return;
+    }
+    console.error(JSON.stringify({ event: 'http_error', error: err instanceof Error ? err.message : String(err) }));
+    res.status(500).json({ code: 'INTERNAL_ERROR', message: 'Something went wrong on the server. Please try again.' });
+  });
 
   return app;
 }

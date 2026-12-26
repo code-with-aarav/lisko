@@ -40,7 +40,7 @@ Verified from live PlayLisko screenshot (2026-12-26) and **IMPLEMENTED** in `@li
 ## 4. Optional Risk Multiplier (**IMPLEMENTED**)
 
 - **`Risk it!`:** Once per game (declared during `CALLING`; disabled in `Battle Royale`), multiplies that round's **base** exact delta by **`2×`** or **base** miss penalty by **`4×`**. Never multiplies Room Challenge bonuses.
-- **`Secret risking`:** Hides other players' `riskingThisRound` flag until `ROUND_SCORING` / `GAME_OVER`.
+- **`Secret risking`:** Hides other players' `riskingThisRound` flag, and that their once-per-game risk was used this round (`riskUsed`), until `ROUND_SCORING` / `GAME_OVER`.
 
 ## 5. Tie-Breaker Hierarchy (`computeStandings` — `DEC-004` Locked)
 

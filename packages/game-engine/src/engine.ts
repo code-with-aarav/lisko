@@ -26,6 +26,7 @@ import {
   applyHedgehogPass,
   isHedgehog,
   isSafeFromHedgehog,
+  isSalamander,
   resolveTrick,
 } from './resolver.js';
 import { shuffleWithRng, type Rng } from './rng.js';
@@ -871,7 +872,8 @@ export function resolvePrompt(
           recordPendingDiscard(state, stolenCard);
           state.pile[victimIdx] = {
             playerId: victimEntry.playerId,
-            card: { ...raccoonCard, isVirtual: true },
+            // Unique id: sharing the thief's Raccoon id made the stolen card overwrite this slot.
+            card: { ...raccoonCard, id: nextId(state, 'swapped'), isVirtual: true },
             destroyed: false,
             hiddenByAnaconda: false,
             countsAsSpecialForKomodo: true,
@@ -971,7 +973,15 @@ function finalizeTrick(state: GameState, nowMs: number): void {
   state.phase = 'TRICK_RESOLUTION';
 
   if (result.voided) {
-    addLog(state, 'VOIDED', 'Salamander voided the pile — nobody wins this trick!', nowMs);
+    const bySalamander = state.pile.some((e) => !e.destroyed && isSalamander(e.card));
+    addLog(
+      state,
+      'VOIDED',
+      bySalamander
+        ? 'Salamander voided the pile — nobody wins this trick!'
+        : 'Every card was destroyed — nobody wins this trick!',
+      nowMs
+    );
   } else if (result.winnerId) {
     const winner = state.players.find((p) => p.id === result.winnerId);
     const winningEntry = state.pile.find((e) => e.card.id === result.winningCardId);
@@ -1060,11 +1070,13 @@ export function completeTrickHold(prev: GameState, nowMs: number): EngineResult 
   if (result && !result.voided && result.winnerId) {
     const winnerIdx = state.players.findIndex((p) => p.id === result.winnerId);
     if (rules.twister && winnerIdx > 0) {
+      const starterId = state.players[state.roundStarterIndex]?.id;
       const [winnerPlayer] = state.players.splice(winnerIdx, 1);
       state.players.unshift(winnerPlayer!);
       state.players.forEach((p, idx) => {
         p.seatIndex = idx;
       });
+      state.roundStarterIndex = Math.max(0, state.players.findIndex((p) => p.id === starterId));
       state.turnIndex = 0;
     } else {
       state.turnIndex = winnerIdx !== -1 ? winnerIdx : 0;

@@ -70,6 +70,7 @@ Specifies testable, implementation-ready functional requirements covering room l
 | **FR-028** | If a player disconnects during their turn, match SHALL remain paused on their turn (no silent auto-kick) until they reconnect, host pauses/acts, or (v1.3) optional turn timer expires. | PROPOSED | Must | `FEAT-008`, `RECONNECTION_HANDLING.md` |
 | **FR-029** | Client SHALL attempt automatic WebSocket reconnection with exponential backoff + jitter and offer a manual *Reconnect Now* button. | PROPOSED | Must | `FEAT-008`, `AC-008` |
 | **FR-041** | After leaving an unfinished room, client SHALL offer to rejoin the same seat from the home page, room code screen, or room link, using the stored `sessionToken` only. | PROPOSED | Must | `FEAT-008`, `AC-019` |
+| **FR-042** | Leaving a lobby that has other players SHALL free the seat and pass host to a remaining player. | PROPOSED | Must | `FEAT-008`, `AC-020` |
 | **FR-030** | Server SHALL persist room metadata and versioned game state snapshots to PostgreSQL after every committed state transition (or batched reliably before ACK for critical transitions: round start, trick complete, match complete) so server restarts recover active matches. | PROPOSED | Must | `FEAT-011`, `AC-011` |
 
 ### 2.5 Post-MVP Requirements (v1.1 – v2.0 Summary)

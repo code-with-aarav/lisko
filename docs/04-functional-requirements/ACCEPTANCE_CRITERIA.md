@@ -40,10 +40,11 @@ Defines verifiable Given/When/Then acceptance criteria (`AC-001`–`AC-018`) for
 | **AC-017** | `FR-023` | **Given** `MATCH_COMPLETE` state, **When** Host clicks *Rematch (Same Settings)*, **Then** a fresh match record initializes at Round 1 with all scores reset to `0`, preserving connected seats and room settings. |
 | **AC-018** | `FR-008`, `FR-025` | **Given** all players disconnect permanently and idle expiry elapses, **Then** room transitions to `EXPIRED` and temporary session/invite tokens stop granting access. |
 | **AC-019** | `FR-041` | **Given** a player leaves mid-match, **When** they choose *Rejoin Game*, re-enter the room code, or open the room link in the same browser, **Then** they return to the same seat, hand, and score without a name prompt. **Given** the room expired, the match ended, or they were kicked, **Then** no rejoin is offered. |
+| **AC-020** | `FR-042` | **Given** a lobby with 2+ players, **When** one leaves, **Then** their seat disappears for everyone, host passes on if needed, and they can join again with the room code. |
 
 ## 3. Verification Status Note
 
-`AC-001`–`AC-018` are recorded as `NOT VERIFIED` (Phase 0). `AC-019` has automated coverage in `tests/e2e/match.spec.ts` and `apps/web/src/rejoin.test.ts`.
+`AC-001`–`AC-018` are recorded as `NOT VERIFIED` (Phase 0). `AC-019` has automated coverage in `tests/e2e/match.spec.ts` and `apps/web/src/rejoin.test.ts`. `AC-020` is covered in `tests/e2e/match.spec.ts` and `apps/server/src/audit.test.ts`.
 
 ## 4. Dependencies
 

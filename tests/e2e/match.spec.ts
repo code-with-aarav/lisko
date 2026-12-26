@@ -31,6 +31,17 @@ test('2-player smoke flow: create, join by 6-letter code, start, bid, play trick
   await expect(guest.getByRole('heading', { name: 'Private Room' })).toBeVisible();
   await expect(host.getByText('Bob', { exact: true })).toBeVisible();
 
+  // AC-020: leaving the lobby frees the seat, and the player can join again
+  await guest.getByRole('button', { name: 'Room Menu' }).click();
+  await guest.getByRole('button', { name: 'Leave room', exact: true }).click();
+  await guest.getByRole('alertdialog').getByRole('button', { name: 'Leave Room' }).click();
+  await expect(host.getByText('Bob', { exact: true })).toBeHidden();
+  await expect(guest.getByText(/Your seat in room/)).toBeHidden();
+  await guest.goto(`/room/${roomCode}`);
+  await guest.getByPlaceholder('New player').fill('Bob');
+  await guest.getByRole('button', { name: 'Confirm' }).click();
+  await expect(host.getByText('Bob', { exact: true })).toBeVisible();
+
   // Host starts game
   await host.getByRole('button', { name: 'START GAME' }).click();
   await expect(host.getByText('Your turn — guess exact tricks')).toBeVisible();
@@ -81,6 +92,12 @@ test('2-player smoke flow: create, join by 6-letter code, start, bid, play trick
   await expect(hand).toHaveCount(2);
   expect(await hand.allInnerTexts()).toEqual(handBefore);
   await expect(host.getByTitle('Disconnected')).toHaveCount(0);
+
+  // ...and by opening the room link
+  await leave();
+  await guest.goto(`/room/${roomCode}`);
+  await expect(hand).toHaveCount(2);
+  expect(await hand.allInnerTexts()).toEqual(handBefore);
 
   await ctxHost.close();
   await ctxGuest.close();
