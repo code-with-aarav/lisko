@@ -381,18 +381,18 @@ export function submitBid(
   if (expectedVersion !== prev.stateVersion) {
     return fail('STALE_STATE_VERSION', 'State updated; please retry.');
   }
-  if (prev.phase !== 'CALLING') return fail('INVALID_PHASE', 'Not in bidding phase.');
+  if (prev.phase !== 'CALLING') return fail('INVALID_PHASE', 'Not in guessing phase.');
   const active = prev.players[prev.turnIndex];
   if (!active || active.id !== playerId || active.eliminated) {
-    return fail('NOT_YOUR_TURN', 'Not your turn to bid.');
+    return fail('NOT_YOUR_TURN', 'Not your turn to guess.');
   }
   const maxAllowedBid = active.hand.length;
   if (!Number.isInteger(bid) || bid < 0 || bid > maxAllowedBid) {
-    return fail('INVALID_BID', `Bid must be between 0 and ${maxAllowedBid}.`);
+    return fail('INVALID_BID', `Guess must be between 0 and ${maxAllowedBid}.`);
   }
   const forbidden = getForbiddenBid(prev, playerId);
   if (forbidden !== null && bid === forbidden) {
-    return fail('BID_RESTRICTED', `Hook rule: you cannot bid ${forbidden}.`);
+    return fail('BID_RESTRICTED', `Hook rule: you cannot guess ${forbidden}.`);
   }
 
   const state = structuredClone(prev);

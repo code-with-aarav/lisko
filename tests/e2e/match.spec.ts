@@ -55,6 +55,31 @@ test('2-player smoke flow: create, join by 6-letter code, start, bid, play trick
   await guest.reload();
   await expect(guest.getByText(/Waiting for host to start Round 2/i)).toBeVisible({ timeout: 10000 });
 
+  // Start Round 2, then have guest explicitly leave mid-game and rejoin the exact same seat
+  await host.getByRole('button', { name: 'Start Round 2' }).click();
+  await expect(guest.getByText(/Round 2\s*\/\s*10/i)).toBeVisible({ timeout: 5000 });
+
+  await guest.getByRole('button', { name: 'Room Menu' }).click();
+  await guest.getByRole('button', { name: 'Leave room' }).click();
+  await guest.getByRole('alertdialog').getByRole('button', { name: 'Leave Room' }).click();
+  await expect(guest.getByRole('button', { name: /PLAY LISKO/i })).toBeVisible();
+
+  await guest.getByRole('button', { name: /PLAY LISKO/i }).click();
+  await guest.getByRole('button', { name: /Join Room/i }).click();
+  await guest.getByLabel('6-letter room code').fill(roomCode);
+  await guest.getByRole('button', { name: /Join Room/i }).click();
+  await expect(guest.getByText(/Round 2\s*\/\s*10/i)).toBeVisible({ timeout: 10000 });
+
+  // Creating a brand-new room as host skips the name prompt once a name was already entered
+  await host.getByRole('button', { name: 'Room Menu' }).click();
+  await host.getByRole('button', { name: 'Leave room' }).click();
+  await host.getByRole('alertdialog').getByRole('button', { name: 'Leave Room' }).click();
+  await expect(host.getByRole('button', { name: /PLAY LISKO/i })).toBeVisible();
+  await host.getByRole('button', { name: /PLAY LISKO/i }).click();
+  await host.getByRole('button', { name: /Create Room/i }).click();
+  await expect(host.getByRole('heading', { name: 'Private Room' })).toBeVisible({ timeout: 10000 });
+  await expect(host.getByText('Alice', { exact: true })).toBeVisible();
+
   await ctxHost.close();
   await ctxGuest.close();
 });
