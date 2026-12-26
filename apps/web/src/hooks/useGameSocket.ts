@@ -52,7 +52,8 @@ export function useGameSocket({ session, onToast, onSessionInvalid, onChatMessag
       return;
     }
 
-    const socket = io({
+    const socketUrl = import.meta.env.VITE_SOCKET_URL || undefined;
+    const socket = io(socketUrl, {
       auth: { roomCode: session.roomCode, sessionToken: session.sessionToken },
       reconnection: true,
       reconnectionDelay: 500,
