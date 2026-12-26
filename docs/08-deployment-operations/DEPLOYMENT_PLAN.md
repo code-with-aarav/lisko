@@ -34,8 +34,12 @@ Defines lean, repeatable deployment workflows for development, staging, and prod
 2. Enter `DATABASE_URL` (Supabase **Session pooler** URI) and `DATABASE_CA_CERT` (Supabase CA PEM). Never commit either value.
 3. Verify `/api/v1/ready` returns `{"ok":true,"db":"ok"}`, then create a room and join it from a second device.
 
+### Public address on Vercel (`vercel.json`)
+
+Players use `https://lisko.vercel.app`. Vercel serves the SPA and proxies `/api/*` to `https://lisko.onrender.com`, so auth cookies stay first-party. The Vercel build variable `VITE_SOCKET_URL` connects Socket.IO directly to Render; if it is unset, `/socket.io/` is proxied too. If the Render address changes, update `vercel.json` and `VITE_SOCKET_URL`; if the public address changes, update `CORS_ORIGIN` in the `Dockerfile`.
+
 > [!WARNING]
-> Deploying only `apps/web/dist` to a static host (e.g. Vercel) loads the home page, but `/api/*`, `/socket.io/*` and `/room/CODE` return 404, so rooms cannot be created.
+> Without those rewrites, deploying only `apps/web/dist` to a static host (e.g. Vercel) loads the home page, but `/api/*`, `/socket.io/*` and `/room/CODE` return 404, so rooms cannot be created.
 
 The free plan sleeps after 15 minutes without inbound traffic and takes about a minute to wake; use an always-on plan for uninterrupted game nights.
 

@@ -21,6 +21,8 @@ ENV CI=true
 ENV NODE_ENV=production
 ENV PORT=3001
 ENV TRUST_PROXY=1
+# Public address players use; vercel.json proxies /api and /socket.io from there to this service.
+ENV CORS_ORIGIN=https://lisko.vercel.app
 ENV STATIC_DIR=/app/apps/web/dist
 ENV DATABASE_SSL=true
 ENV DATABASE_SSL_REJECT_UNAUTHORIZED=true

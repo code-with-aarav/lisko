@@ -22,7 +22,7 @@ All notable changes are recorded here ([Keep a Changelog](https://keepachangelog
 - **UI/UX:** Modular components (`GameTableView`, `InGameChatDrawer`, `LobbySpecialRules`, `PreferencesModal` w/ `AvatarPicker`, `RoundScoringModal`, `PodiumModal`, `NamePromptModal`, `ErrorBoundary`), `Lock room` & `Max players` lobby controls, `serverNow` clock-skew adjustment, scoped `Anaconda` reveal burst, dark-only palette.
 - **Security & QA:** Async `crypto.scrypt`, shared `/preview` + `/join` `10/min/IP` lockout, `TRUST_PROXY`, CSP/HSTS, CSRF `Origin`/`Referer` check, `auth_sessions` 30-day TTL + sweep, verified Postgres TLS default (`DATABASE_CA_CERT`), rate-limiter eviction, per-IP room cap (`5`), `GET /api/v1/ready`, ESLint flat config, GitHub Actions CI, Vitest + RTL web tests, and Playwright 2-player E2E smoke test.
 
-- **Deployment:** `render.yaml` Blueprint running the existing `Dockerfile` as one same-origin service (`ADR-009`). Static-only hosting (e.g. Vercel) cannot run rooms.
+- **Deployment:** `render.yaml` Blueprint running the existing `Dockerfile` as one same-origin service (`ADR-009`). `vercel.json` makes `lisko.vercel.app` the public address by proxying `/api` and `/socket.io` to that service and serving `/room/CODE` links.
 
 ### Fixed
 - Create/join/login on a host without the game server now shows a clear "Game server is not reachable" message instead of a raw JSON parse error.
