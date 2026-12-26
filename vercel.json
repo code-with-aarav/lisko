@@ -1,0 +1,14 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "headers": [
+    {
+      "source": "/(api|socket.io)/(.*)",
+      "headers": [{ "key": "x-vercel-enable-rewrite-caching", "value": "0" }]
+    }
+  ],
+  "rewrites": [
+    { "source": "/socket.io/", "destination": "https://lisko.onrender.com/socket.io/" },
+    { "source": "/api/:path*", "destination": "https://lisko.onrender.com/api/:path*" },
+    { "source": "/room/:code", "destination": "/index.html" }
+  ]
+}
