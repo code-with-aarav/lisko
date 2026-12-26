@@ -1,0 +1,16 @@
+node_modules
+.git
+.github
+.vscode
+.env
+.env.*
+!.env.example
+dist
+coverage
+playwright-report
+test-results
+docs
+specs
+tests
+*.log
+*.xlsx
