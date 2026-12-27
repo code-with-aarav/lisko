@@ -47,6 +47,7 @@ export type SoundId = keyof typeof SOUNDS;
 
 export function playTone(kind: SoundId, muted: boolean): void {
   if (muted) return;
+  shout(kind);
   const audio = ensureCtx();
   if (!audio) return;
   for (const [from, to, at, dur, vol, type] of SOUNDS[kind] as Note[]) {
@@ -68,4 +69,136 @@ export function playTone(kind: SoundId, muted: boolean): void {
 /** A voided trick already has its own sound when the trick ends. */
 export function playFx(fx: TableFx, muted: boolean): void {
   if (fx !== 'salamander') playTone(fx, muted);
+}
+
+/* ---------- Voices: a spoken line, or the group's own clip, at the big moments ---------- */
+
+/** Original lines, read out by the browser's own voice. */
+const LINES: Partial<Record<SoundId, string[]>> = {
+  exact: ['Ekdum sahi!', 'Kya baat hai!', 'Calculated.', 'Wah wah wah!'],
+  miss: ['Arre yaar!', 'Gaya kaam se.', 'Oho ho ho.', 'Yeh kya kar diya?'],
+  victory: ['Champion aa gaya!', 'Sabko haraa diya!'],
+  defeat: ['Koi na. Agli baar.', 'Haar gaye, bhai.'],
+  void: ['Sab barbaad!'],
+  dragon: ['Dragon aa gaya!'],
+  komodo: ['Komodo! Bhaago!'],
+  t_rex: ['T-Rex! Raasta do!'],
+  ambush: ['Dhokha!'],
+  blizzard: ['Sab ke patte gaye!'],
+  golden_egg: ['Sone ka anda!'],
+  chaos: ['Ab hoga dhamaal!'],
+};
+
+let voicesOn = true;
+let clips: Record<string, string> | null = null;
+let clipsAsked = false;
+
+export function setVoices(on: boolean): void {
+  voicesOn = on;
+  if (!on && typeof window !== 'undefined') window.speechSynthesis?.cancel();
+}
+
+/** apps/web/public/sounds/sounds.json maps a moment to a clip the group added themselves. */
+function loadClips(): void {
+  if (clipsAsked || typeof fetch === 'undefined') return;
+  clipsAsked = true;
+  fetch('/sounds/sounds.json')
+    .then((r) => (r.ok && (r.headers.get('content-type') ?? '').includes('json') ? (r.json() as Promise<Record<string, string>>) : null))
+    .then((map) => {
+      clips = map ?? {};
+    })
+    .catch(() => {
+      clips = {};
+    });
+}
+
+function pickVoice(): SpeechSynthesisVoice | undefined {
+  const all = window.speechSynthesis.getVoices();
+  return all.find((v) => v.lang === 'hi-IN') ?? all.find((v) => v.lang === 'en-IN') ?? all.find((v) => v.lang.startsWith('en'));
+}
+
+function shout(kind: SoundId): void {
+  if (!voicesOn || typeof window === 'undefined') return;
+  loadClips();
+  const clip = clips?.[kind];
+  if (clip && /^[\w.-]+$/.test(clip)) {
+    const el = new Audio(`/sounds/${clip}`);
+    el.volume = 0.8;
+    void el.play().catch(() => {});
+    return;
+  }
+  const lines = LINES[kind];
+  if (!lines || !window.speechSynthesis || typeof SpeechSynthesisUtterance === 'undefined') return;
+  const say = new SpeechSynthesisUtterance(lines[Math.floor(Math.random() * lines.length)]!);
+  const voice = pickVoice();
+  if (voice) {
+    say.voice = voice;
+    say.lang = voice.lang;
+  }
+  say.rate = 1.08;
+  say.pitch = 1.25;
+  say.volume = 0.9;
+  window.speechSynthesis.cancel();
+  window.speechSynthesis.speak(say);
+}
+
+/* ---------- Music: a small synthesised loop ---------- */
+
+const BPM = 108;
+const STEP = 60 / BPM / 2;
+/** Sixteen half-beats. 0 is a rest. */
+const BASS = [110, 0, 110, 131, 0, 147, 0, 131, 98, 0, 98, 110, 0, 131, 147, 165];
+const LEAD = [0, 0, 440, 0, 523, 0, 0, 440, 0, 0, 392, 0, 440, 0, 330, 0];
+
+let musicTimer: number | null = null;
+let musicGain: GainNode | null = null;
+let nextStepAt = 0;
+let step = 0;
+
+function musicNote(audio: AudioContext, out: GainNode, freq: number, at: number, dur: number, vol: number, type: OscillatorType): void {
+  const osc = audio.createOscillator();
+  const gain = audio.createGain();
+  osc.type = type;
+  osc.frequency.setValueAtTime(freq, at);
+  gain.gain.setValueAtTime(vol, at);
+  gain.gain.exponentialRampToValueAtTime(0.001, at + dur);
+  osc.connect(gain);
+  gain.connect(out);
+  osc.start(at);
+  osc.stop(at + dur + 0.02);
+}
+
+function scheduleMusic(): void {
+  const audio = ctx;
+  if (!audio || !musicGain) return;
+  if (nextStepAt < audio.currentTime) nextStepAt = audio.currentTime + 0.05;
+  while (nextStepAt < audio.currentTime + 0.3) {
+    const i = step % 16;
+    if (BASS[i]) musicNote(audio, musicGain, BASS[i]!, nextStepAt, STEP * 0.9, 0.5, 'triangle');
+    if (LEAD[i] && Math.floor(step / 16) % 2 === 1) musicNote(audio, musicGain, LEAD[i]!, nextStepAt, STEP * 0.7, 0.16, 'square');
+    if (i % 2 === 1) musicNote(audio, musicGain, 6000, nextStepAt, 0.03, 0.08, 'square');
+    if (i % 4 === 0) musicNote(audio, musicGain, 60, nextStepAt, 0.12, 0.7, 'sine');
+    nextStepAt += STEP;
+    step += 1;
+  }
+}
+
+/** Browsers only allow sound after a tap or a key press, so call this from one. */
+export function setMusic(on: boolean): void {
+  if (typeof window === 'undefined') return;
+  if (!on) {
+    if (musicTimer !== null) window.clearInterval(musicTimer);
+    musicTimer = null;
+    musicGain?.disconnect();
+    musicGain = null;
+    return;
+  }
+  const audio = ensureCtx(); // also wakes a context that was waiting for a tap
+  if (!audio || musicTimer !== null) return;
+  musicGain = audio.createGain();
+  musicGain.gain.value = 0.07;
+  musicGain.connect(audio.destination);
+  step = 0;
+  nextStepAt = 0;
+  musicTimer = window.setInterval(scheduleMusic, 100);
 }

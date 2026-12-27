@@ -20,6 +20,8 @@ All notable changes are recorded here ([Keep a Changelog](https://keepachangelog
   - *Home:* an animated home page with the friends, their memories, a hand to try and a full menu. It replaces the sidebar.
   - *Avatars:* cartoon avatars of the twelve friends, kept in an encrypted vault behind a group password. Skipping the password still lets anyone play.
   - *Play:* name, avatar, create and join on one screen.
+  - *Lobby:* room code block, seat tiles with faces, and game mode cards.
+  - *Sound:* spoken lines at the big moments and a music loop, both made in the browser, each with its own switch in Preferences. `apps/web/public/sounds` takes the group's own clips.
 - **Livelier table and Chaos Rounds (`DEC-020`, `FR-059`–`FR-061`):**
   - *Chaos Rounds* (optional): a random twist every round. The new *Total Chaos* mode adds all special cards and 3 risks.
   - *Table:* a lit table, a fanned hand, art on every special card, on-target markers, exact-guess streaks, bigger effects and animated round results.

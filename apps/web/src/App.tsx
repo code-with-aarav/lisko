@@ -29,7 +29,7 @@ import { NamePromptModal } from './components/NamePromptModal';
 import { PreferencesModal } from './components/PreferencesModal';
 import { useGameSocket, type SavedSession } from './hooks/useGameSocket';
 import { isRejoinSeatGone, readRejoinSeat, saveRejoinSeat } from './rejoin';
-import { playTone } from './sfx';
+import { playTone, setMusic, setVoices } from './sfx';
 
 const NAME_ADJECTIVES = ['Sneaky', 'Speedy', 'Lucky', 'Bold', 'Chill', 'Wild', 'Clever', 'Swift', 'Sunny', 'Funky'];
 const NAME_ANIMALS = ['Gecko', 'Iguana', 'Dragon', 'Raccoon', 'Komodo', 'Snake', 'T-Rex', 'Chameleon', 'Squirrel', 'Unicorn'];
@@ -48,6 +48,8 @@ const MUTED_KEY = 'lisko_muted_v1';
 const COLORBLIND_KEY = 'lisko_colorblind_v1';
 const CONFETTI_KEY = 'lisko_confetti_v1';
 const AVATAR_KEY = 'lisko_avatar_v1';
+const MUSIC_KEY = 'lisko_music_v1';
+const VOICES_KEY = 'lisko_voices_v1';
 /** Kept for the tab only, so the door asks again next visit. */
 const DOOR_SKIPPED_KEY = 'lisko_door_skipped_v1';
 
@@ -183,6 +185,8 @@ export function App() {
   const [muted, setMuted] = useState(() => localStorage.getItem(MUTED_KEY) === '1');
   const [colorblindMode, setColorblindMode] = useState(() => localStorage.getItem(COLORBLIND_KEY) === '1');
   const [confettiEnabled, setConfettiEnabled] = useState(() => localStorage.getItem(CONFETTI_KEY) !== '0');
+  const [music, setMusicOn] = useState(() => localStorage.getItem(MUSIC_KEY) !== '0');
+  const [voices, setVoicesOn] = useState(() => localStorage.getItem(VOICES_KEY) !== '0');
   const [avatarId, setAvatarId] = useState<AvatarId>(() => readSavedAvatar());
   const [confettiBurst, setConfettiBurst] = useState<Array<{ id: number; left: string; color: string; delay: string }>>([]);
   const [copied, setCopied] = useState(false);
@@ -242,6 +246,24 @@ export function App() {
   useEffect(() => { localStorage.setItem(COLORBLIND_KEY, colorblindMode ? '1' : '0'); }, [colorblindMode]);
   useEffect(() => { localStorage.setItem(CONFETTI_KEY, confettiEnabled ? '1' : '0'); }, [confettiEnabled]);
   useEffect(() => { localStorage.setItem(AVATAR_KEY, avatarId); }, [avatarId]);
+  useEffect(() => {
+    localStorage.setItem(VOICES_KEY, voices ? '1' : '0');
+    setVoices(voices);
+  }, [voices]);
+  // Browsers hold sound back until the first tap or key press.
+  useEffect(() => {
+    localStorage.setItem(MUSIC_KEY, music ? '1' : '0');
+    const want = music && !muted;
+    if (!want) return setMusic(false);
+    const start = () => setMusic(true);
+    start();
+    window.addEventListener('pointerdown', start);
+    window.addEventListener('keydown', start);
+    return () => {
+      window.removeEventListener('pointerdown', start);
+      window.removeEventListener('keydown', start);
+    };
+  }, [music, muted]);
 
   const handleSelectAvatar = (next: AvatarId) => {
     setAvatarId(next);
@@ -782,6 +804,10 @@ export function App() {
         onToggleMuted={() => setMuted((v) => !v)}
         onToggleColorblind={() => setColorblindMode((v) => !v)}
         onToggleConfetti={() => setConfettiEnabled((v) => !v)}
+        music={music}
+        voices={voices}
+        onToggleMusic={() => setMusicOn((v) => !v)}
+        onToggleVoices={() => setVoicesOn((v) => !v)}
         onSelectAvatar={handleSelectAvatar}
         onClearData={session ? undefined : clearBrowserData}
         onClose={() => setInfoModal(null)}
