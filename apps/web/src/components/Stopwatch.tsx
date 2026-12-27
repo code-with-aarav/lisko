@@ -16,7 +16,7 @@ export function Stopwatch({ startedAt, endedAt, clockOffsetMs }: { startedAt: nu
     return () => window.clearInterval(id);
   }, [endedAt]);
   return (
-    <span role="timer" aria-label="Game time" title="Game time" className="px-2 py-1 rounded-[3px] bg-white/10 text-[12px] font-bold tabular text-white">
+    <span role="timer" aria-label="Game time" title="Game time" className="px-2 py-1 bg-ink/5 text-[12px] font-bold tabular text-ink">
       ⏱ {formatDuration((endedAt ?? now + clockOffsetMs) - startedAt)}
     </span>
   );

@@ -8,6 +8,11 @@ test('2-player smoke flow: create, join by 6-letter code, start, bid, play trick
 
   // Host creates room
   await host.goto('/');
+  // The door: a wrong password stays out, and anyone can skip it to play.
+  await host.getByLabel('Password').fill('not the password');
+  await host.getByRole('button', { name: 'Let me in' }).click();
+  await expect(host.getByRole('alert')).toHaveText(/Nope/);
+  await host.getByRole('button', { name: 'Just here to play' }).click();
   await host.getByRole('button', { name: /PLAY LISKO/i }).click();
   await host.getByRole('button', { name: /Create Room/i }).click();
   await host.getByPlaceholder('New player').fill('Alice');
@@ -21,6 +26,7 @@ test('2-player smoke flow: create, join by 6-letter code, start, bid, play trick
 
   // Guest joins via 6-letter code entry screen
   await guest.goto('/');
+  await guest.getByRole('button', { name: 'Just here to play' }).click();
   await guest.getByRole('button', { name: /PLAY LISKO/i }).click();
   await guest.getByRole('button', { name: /Join Room/i }).click();
   await guest.getByLabel('6-letter room code').fill(roomCode);

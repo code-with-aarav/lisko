@@ -48,7 +48,7 @@ export function JoinCodeScreen({
   const canJoin = clean.length === 6 && !busy;
 
   return (
-    <div className="fixed inset-0 z-80 bg-black text-white flex flex-col overflow-hidden">
+    <div className="fixed inset-0 z-80 bg-sky text-ink flex flex-col overflow-hidden">
       {/* Top Bar */}
       <header className="relative z-20 flex items-center gap-3 px-6 py-4">
         <div ref={menuRef} className="relative flex items-center gap-3">
@@ -57,7 +57,7 @@ export function JoinCodeScreen({
             onClick={() => setMenuOpen((v) => !v)}
             aria-label="Room Menu"
             aria-expanded={menuOpen}
-            className="p-1 text-white/90 hover:text-[#00c400] cursor-pointer bg-transparent border-0"
+            className="p-1 text-ink/90 hover:text-ink cursor-pointer bg-transparent border-0"
           >
             <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.3" strokeLinecap="round">
               <line x1="3" y1="6" x2="21" y2="6" />
@@ -65,19 +65,19 @@ export function JoinCodeScreen({
               <line x1="3" y1="18" x2="21" y2="18" />
             </svg>
           </button>
-          <span className="font-display text-[20px] sm:text-[22px] tracking-wide uppercase leading-none text-white">
+          <span className="font-display text-[20px] sm:text-[22px] leading-none text-ink">
             Private Room
           </span>
 
           {menuOpen && (
-            <div className="absolute top-8 left-0 z-50 min-w-[230px] border border-white bg-[#151515] shadow-[10px_10px_0_rgba(255,255,255,0.1)]">
+            <div className="absolute top-8 left-0 z-50 min-w-[230px] border border-ink bg-white shadow-[10px_10px_0_rgba(255,255,255,0.1)]">
               <button
                 type="button"
                 onClick={() => {
                   setMenuOpen(false);
                   onOpenPreferences();
                 }}
-                className="w-full flex items-center gap-3 px-4 py-3 text-[15px] font-bold text-white bg-[#151515] hover:bg-white hover:text-black transition-none cursor-pointer text-left whitespace-nowrap"
+                className="w-full flex items-center gap-3 px-4 py-3 text-[15px] font-bold text-ink bg-white hover:bg-white hover:text-black transition-none cursor-pointer text-left whitespace-nowrap"
               >
                 <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.1" strokeLinecap="round" strokeLinejoin="round">
                   <circle cx="12" cy="12" r="3" />
@@ -92,7 +92,7 @@ export function JoinCodeScreen({
                   setMenuOpen(false);
                   onCancel();
                 }}
-                className="w-full flex items-center gap-3 px-4 py-3 text-[15px] font-bold text-white bg-[#151515] hover:bg-white hover:text-black transition-none cursor-pointer text-left whitespace-nowrap"
+                className="w-full flex items-center gap-3 px-4 py-3 text-[15px] font-bold text-ink bg-white hover:bg-white hover:text-black transition-none cursor-pointer text-left whitespace-nowrap"
               >
                 <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.1" strokeLinecap="round" strokeLinejoin="round">
                   <line x1="19" y1="12" x2="5" y2="12" />
@@ -107,7 +107,7 @@ export function JoinCodeScreen({
                   setMenuOpen(false);
                   onGoHome();
                 }}
-                className="w-full flex items-center gap-3 px-4 py-3 text-[15px] font-bold text-white bg-black hover:bg-white hover:text-black transition-none cursor-pointer text-left whitespace-nowrap"
+                className="w-full flex items-center gap-3 px-4 py-3 text-[15px] font-bold text-ink bg-white hover:bg-white hover:text-black transition-none cursor-pointer text-left whitespace-nowrap"
               >
                 <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.1" strokeLinecap="round" strokeLinejoin="round">
                   <path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z" />
@@ -127,19 +127,19 @@ export function JoinCodeScreen({
       >
         {/* Padlock Divider */}
         <div className="flex items-center gap-3 w-full max-w-[286px]">
-          <div className="h-px flex-1 bg-gradient-to-r from-transparent to-white/25" />
-          <svg width="22" height="25" viewBox="0 0 24 26" fill="currentColor" className="text-white shrink-0" aria-hidden="true">
+          <div className="h-px flex-1 bg-gradient-to-r from-transparent to-transparent" />
+          <svg width="22" height="25" viewBox="0 0 24 26" fill="currentColor" className="text-ink shrink-0" aria-hidden="true">
             <path d="M17 10V7a5 5 0 0 0-10 0v3H6a2 2 0 0 0-2 2v11a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V12a2 2 0 0 0-2-2h-1Zm-8 0V7a3 3 0 0 1 6 0v3H9Zm3 5a2 2 0 0 1 1 3.73V21a1 1 0 1 1-2 0v-2.27A2 2 0 0 1 12 15Z" />
           </svg>
-          <div className="h-px flex-1 bg-gradient-to-l from-transparent to-white/25" />
+          <div className="h-px flex-1 bg-gradient-to-l from-transparent to-transparent" />
         </div>
 
         {/* Title & Subtitle */}
         <div className="text-center space-y-1.5">
-          <h1 className="font-display text-[21px] sm:text-[27px] leading-none tracking-[0.4px] uppercase text-white">
+          <h1 className="font-display text-[21px] sm:text-[27px] leading-none text-ink">
             Enter Room Code
           </h1>
-          <p className="text-[10px] sm:text-[10.5px] text-[#9e9e9e]">
+          <p className="text-[10px] sm:text-[10.5px] text-ink/70">
             Enter the 6-letter code to join the room
           </p>
         </div>
@@ -171,12 +171,12 @@ export function JoinCodeScreen({
             return (
               <div
                 key={i}
-                className={`w-[32px] h-[39px] sm:w-[50px] sm:h-[58px] rounded-[6px] border-[1.5px] flex items-center justify-center font-display text-[17px] sm:text-[25px] uppercase select-none transition-all ${
+                className={`w-[32px] h-[39px] sm:w-[50px] sm:h-[58px]  border-[1.5px] flex items-center justify-center font-display text-[17px] sm:text-[25px] uppercase select-none transition-all ${
                   isActive
-                    ? 'border-[#00e000] bg-[#141a14] shadow-[0_0_16px_rgba(0,224,0,0.45),inset_0_0_8px_rgba(0,224,0,0.12)]'
+                    ? 'border-ink bg-[#141a14] shadow-[0_0_16px_rgba(0,224,0,0.45),inset_0_0_8px_rgba(0,224,0,0.12)]'
                     : ch
-                      ? 'border-white/35 bg-[#161616] text-white'
-                      : 'border-white/20 bg-[#141414]'
+                      ? 'border-ink bg-white text-ink'
+                      : 'border-ink bg-white'
                 }`}
               >
                 {ch ? (
@@ -192,9 +192,9 @@ export function JoinCodeScreen({
         {/* Live Preview / Error */}
         <div className="min-h-[16px] text-center text-[10px]">
           {error ? (
-            <span className="text-rose-400 font-semibold">{error}</span>
+            <span className="text-ink font-semibold">{error}</span>
           ) : preview ? (
-            <span className="text-[#8ef27b] font-semibold tabular">
+            <span className="text-ink font-semibold tabular">
               Room {preview.roomCode} found · {preview.playerCount}/{preview.maxPlayers} players
             </span>
           ) : null}
@@ -205,7 +205,7 @@ export function JoinCodeScreen({
           <button
             type="button"
             onClick={onCancel}
-            className="flex-1 min-w-[92px] h-[35px] rounded-[5px] border border-white/35 hover:border-white bg-[#141414] hover:bg-[#1f1f1f] text-white text-[10px] font-bold uppercase tracking-[0.4px] inline-flex items-center justify-center gap-1.5 cursor-pointer transition-colors"
+            className="flex-1 min-w-[92px] h-[35px] border border-ink hover:border-ink bg-white hover:bg-white text-ink text-[10px] font-bold inline-flex items-center justify-center gap-1.5 cursor-pointer transition-colors"
           >
             <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round">
               <line x1="18" y1="6" x2="6" y2="18" />
@@ -217,10 +217,10 @@ export function JoinCodeScreen({
           <button
             type="submit"
             disabled={!canJoin}
-            className={`flex-1 min-w-[104px] h-[35px] rounded-[5px] text-white text-[10px] font-bold uppercase tracking-[0.4px] inline-flex items-center justify-center gap-1.5 transition-all ${
+            className={`flex-1 min-w-[104px] h-[35px]  text-white text-[10px] font-bold uppercase tracking-[0.4px] inline-flex items-center justify-center gap-1.5 transition-all ${
               canJoin
-                ? 'bg-[#00a800] hover:bg-[#00c400] shadow-[0_0_16px_rgba(0,168,0,0.45)] cursor-pointer'
-                : 'bg-[#00a800]/45 text-white/75 cursor-not-allowed'
+                ? 'bg-hot hover:bg-hot shadow-[0_0_16px_rgba(0,168,0,0.45)] cursor-pointer'
+                : 'bg-sun text-ink/75 cursor-not-allowed'
             }`}
           >
             <svg width="12" height="12" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
@@ -235,15 +235,15 @@ export function JoinCodeScreen({
             type="button"
             onClick={onWatch}
             disabled={busy}
-            className="text-[12px] font-bold text-white underline underline-offset-4 hover:text-[#8ef27b] cursor-pointer bg-transparent border-0 disabled:opacity-50"
+            className="text-[12px] font-bold text-ink underline underline-offset-4 hover:text-ink cursor-pointer bg-transparent border-0 disabled:opacity-50"
           >
             {preview.phase === 'LOBBY' ? 'Watch instead' : 'This game has started. Watch it'}
           </button>
         )}
 
         {/* Bottom Hint Divider */}
-        <div className="flex items-center gap-3 w-full max-w-[364px] pt-2.5 text-[9.5px] text-[#9e9e9e]">
-          <div className="h-px flex-1 bg-gradient-to-r from-transparent to-white/20" />
+        <div className="flex items-center gap-3 w-full max-w-[364px] pt-2.5 text-[9.5px] text-ink/70">
+          <div className="h-px flex-1 bg-gradient-to-r from-transparent to-transparent" />
           <span className="inline-flex items-center gap-1.5 whitespace-nowrap">
             <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
               <circle cx="12" cy="12" r="10" />
@@ -252,7 +252,7 @@ export function JoinCodeScreen({
             </svg>
             Make sure the code is correct
           </span>
-          <div className="h-px flex-1 bg-gradient-to-l from-transparent to-white/20" />
+          <div className="h-px flex-1 bg-gradient-to-l from-transparent to-transparent" />
         </div>
       </form>
     </div>

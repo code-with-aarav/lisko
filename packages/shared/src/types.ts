@@ -280,6 +280,19 @@ export const AVATAR_IDS = [
   'retriever',
   'iguana',
   'crocodile',
+  // Friend photo avatars. Names and pictures live only in the encrypted crew vault.
+  'crew_01',
+  'crew_02',
+  'crew_03',
+  'crew_04',
+  'crew_05',
+  'crew_06',
+  'crew_07',
+  'crew_08',
+  'crew_09',
+  'crew_10',
+  'crew_11',
+  'crew_12',
 ] as const;
 
 export type AvatarId = (typeof AVATAR_IDS)[number];

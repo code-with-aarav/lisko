@@ -14,7 +14,11 @@ import {
 } from '@lisko/shared';
 import { readApiJson } from './api';
 import { AuthViews } from './components/AuthViews';
-import { Avatar } from './components/Avatar';
+import { Avatar, AvatarPicker } from './components/Avatar';
+import { useCrew } from './crew/CrewContext';
+import { Door } from './ui/Door';
+import { Home, type HomePage } from './ui/Home';
+import { TopBar, TopBarButton } from './ui/TopBar';
 import { CardView } from './components/CardView';
 import { GameTableView } from './components/GameTableView';
 import { HomeSections } from './components/HomeSections';
@@ -23,7 +27,6 @@ import { LeaderboardModal } from './components/LeaderboardModal';
 import { LobbyView } from './components/LobbyView';
 import { NamePromptModal } from './components/NamePromptModal';
 import { PreferencesModal } from './components/PreferencesModal';
-import { Sidebar, type SidebarAction } from './components/Sidebar';
 import { useGameSocket, type SavedSession } from './hooks/useGameSocket';
 import { isRejoinSeatGone, readRejoinSeat, saveRejoinSeat } from './rejoin';
 import { playTone } from './sfx';
@@ -45,6 +48,8 @@ const MUTED_KEY = 'lisko_muted_v1';
 const COLORBLIND_KEY = 'lisko_colorblind_v1';
 const CONFETTI_KEY = 'lisko_confetti_v1';
 const AVATAR_KEY = 'lisko_avatar_v1';
+/** Kept for the tab only, so the door asks again next visit. */
+const DOOR_SKIPPED_KEY = 'lisko_door_skipped_v1';
 
 function readSavedDisplayName(): string {
   try {
@@ -147,7 +152,15 @@ export function App() {
     return null;
   });
   const [rejoinSeat, setRejoinSeat] = useState<SavedSession | null>(() => readRejoinSeat());
-  const [activeRoomsCount, setActiveRoomsCount] = useState(0);
+  const { status: crewStatus } = useCrew();
+  const [doorSkipped, setDoorSkipped] = useState(() => {
+    try {
+      return sessionStorage.getItem(DOOR_SKIPPED_KEY) === '1';
+    } catch {
+      return false;
+    }
+  });
+  const [learnOpen, setLearnOpen] = useState(false);
   const [toast, setToast] = useState<string | null>(null);
 
   const [displayName, setDisplayName] = useState(() => readSavedSession()?.displayName ?? readSavedDisplayName());
@@ -292,16 +305,6 @@ export function App() {
       })
       .catch(() => {});
   }, []);
-
-  useEffect(() => {
-    if (game) return;
-    fetch('/api/v1/health')
-      .then((r) => (r.ok ? (r.json() as Promise<{ activeRooms?: number }>) : null))
-      .then((d) => {
-        if (typeof d?.activeRooms === 'number') setActiveRoomsCount(d.activeRooms);
-      })
-      .catch(() => {});
-  }, [game]);
 
   const rejoinRoom = (seat: SavedSession) => {
     setPlayModalOpen(false);
@@ -672,39 +675,18 @@ export function App() {
     showToast('Logged out.');
   };
 
-  const handleSidebarSelect = (action: SidebarAction) => {
-    if (action === 'home') {
-      setInfoModal(null);
-      setPlayModalOpen(false);
-      setJoinCodeOpen(false);
-      setAuthPage(null);
-      if (!game) window.scrollTo({ top: 0, behavior: 'smooth' });
-      return;
-    }
-    if (!game && action === 'learn') {
-      setInfoModal(null);
-      setAuthPage(null);
-      window.setTimeout(() => document.getElementById('learn')?.scrollIntoView({ behavior: 'smooth' }), 30);
-      return;
-    }
-    if (action === 'play') {
-      setInfoModal(null);
-      setAuthPage(null);
-      if (!game) {
-        setError(null);
-        setPlayModalOpen(true);
-        window.scrollTo({ top: 0 });
-      }
-      return;
-    }
-    if (action === 'about') {
-      setInfoModal(null);
-      setAuthPage(null);
-      if (!game) window.setTimeout(() => document.getElementById('about')?.scrollIntoView({ behavior: 'smooth' }), 30);
-      else showToast('About section is on the home page.');
-      return;
-    }
-    setInfoModal(action);
+  const openPlay = () => {
+    setError(null);
+    setInfoModal(null);
+    setLearnOpen(false);
+    setPlayModalOpen(true);
+    window.scrollTo({ top: 0 });
+  };
+
+  const openHomePage = (page: HomePage) => {
+    if (page === 'learn') setLearnOpen(true);
+    else if (page === 'account') setAuthPage('register');
+    else setInfoModal(page);
   };
 
   const updateSettings = (next: RoomSettings) => {
@@ -714,25 +696,22 @@ export function App() {
 
   const me = game?.players.find((p) => p.id === game.myId) ?? null;
   const isHost = Boolean(me?.isHost);
-  const sidebarActive: SidebarAction = infoModal && infoModal !== 'cards' ? infoModal : playModalOpen ? 'play' : 'home';
-  const onlineCount = game ? game.players.filter((p) => p.connected).length : activeRoomsCount;
-
   const confirmLeaveModal = confirmLeaveOpen && (
-    <div className="fixed inset-0 z-90 bg-black/80 flex items-center justify-center p-4" onClick={() => setConfirmLeaveOpen(false)}>
+    <div className="fixed inset-0 z-90 bg-ink/70 flex items-center justify-center p-4" onClick={() => setConfirmLeaveOpen(false)}>
       <div
         role="alertdialog"
         aria-modal="true"
         aria-labelledby="leave-room-title"
-        className="w-full max-w-[360px] rounded-[6px] border border-white/20 bg-[#151515] p-6 space-y-4 shadow-2xl"
+        className="w-full max-w-[360px] border border-ink bg-white p-6 space-y-4 shadow-[6px_6px_0_#0A0A0A]"
         onClick={(e) => e.stopPropagation()}
       >
         <div className="space-y-1.5">
-          <h2 id="leave-room-title" className="font-display text-[20px] uppercase text-white leading-tight">Leave Room?</h2>
-          <p className="text-[13.5px] text-[#c5c5c5] leading-snug">
-            Are you sure you want to leave room <strong className="font-mono text-white tracking-wider">{game?.roomCode ?? session?.roomCode}</strong>?
+          <h2 id="leave-room-title" className="font-display text-[20px] text-ink leading-tight">Leave Room?</h2>
+          <p className="text-[13.5px] text-ink/70 leading-snug">
+            Are you sure you want to leave room <strong className="font-mono text-ink ">{game?.roomCode ?? session?.roomCode}</strong>?
           </p>
           {game?.phase !== 'GAME_OVER' && !session?.spectator && (
-            <p className="text-[12.5px] text-[#9e9e9e] leading-snug">
+            <p className="text-[12.5px] text-ink/70 leading-snug">
               {leavingFreesSeat
                 ? 'Your seat opens up for someone else. You can join again with the room code.'
                 : `Your seat is kept. You can rejoin from the home page on this device.${
@@ -742,10 +721,10 @@ export function App() {
           )}
         </div>
         <div className="flex items-center gap-2.5 pt-1">
-          <button type="button" onClick={() => setConfirmLeaveOpen(false)} className="flex-1 rounded-[4px] border border-white/25 hover:border-white text-[#d4d4d4] hover:text-white py-2.5 text-[12.5px] font-bold uppercase cursor-pointer">
+          <button type="button" onClick={() => setConfirmLeaveOpen(false)} className="flex-1 border border-ink hover:border-ink text-ink/70 hover:text-ink py-2.5 text-[12.5px] font-bold cursor-pointer">
             Cancel
           </button>
-          <button type="button" onClick={leaveRoom} className="flex-1 rounded-[4px] bg-[#f20601] hover:bg-[#ff2b26] text-white py-2.5 text-[12.5px] font-bold uppercase cursor-pointer">
+          <button type="button" onClick={leaveRoom} className="flex-1 bg-ink hover:bg-ink text-white py-2.5 text-[12.5px] font-bold cursor-pointer">
             Leave Room
           </button>
         </div>
@@ -756,10 +735,10 @@ export function App() {
   const copiedBanner = copiedNotice && (
     <div
       role="status"
-      className="animate-slide-in-left fixed left-0 bottom-24 z-90 w-[min(360px,calc(100vw-16px))] rounded-r-[3px] bg-[#ffe600] text-black px-6 py-5 shadow-[0_14px_36px_rgba(0,0,0,0.45)] flex items-start justify-between gap-4"
+      className="animate-slide-in-left fixed left-0 bottom-24 z-90 w-[min(360px,calc(100vw-16px))] bg-sun text-black px-6 py-5 shadow-[0_14px_36px_rgba(0,0,0,0.45)] flex items-start justify-between gap-4"
     >
       <div className="space-y-1.5 min-w-0">
-        <div className="font-display text-[17px] leading-tight uppercase tracking-[0.3px] text-black">{copiedNotice.title}</div>
+        <div className="font-display text-[17px] leading-tight text-black">{copiedNotice.title}</div>
         <div className="text-[13.5px] leading-snug text-black/90">{copiedNotice.subtitle}</div>
       </div>
       <button type="button" onClick={() => setCopiedNotice(null)} aria-label="Close notification" className="shrink-0 p-0.5 text-black hover:opacity-70 cursor-pointer bg-transparent border-0">
@@ -773,7 +752,7 @@ export function App() {
       type="button"
       onClick={handleLogout}
       title="Click to log out"
-      className="fixed top-0 right-0 z-50 h-[32px] bg-[#00a800] hover:bg-[#00c400] text-white text-[12px] font-bold tracking-[0.4px] pl-[18px] pr-[24px] rounded-bl-[4px] flex items-center gap-2 transition-colors cursor-pointer"
+      className="fixed top-0 right-0 z-50 h-[32px] bg-hot hover:bg-hot text-ink text-[12px] font-bold pl-[18px] pr-[24px] flex items-center gap-2 transition-colors cursor-pointer"
     >
       <Avatar id={authUser.avatarId ?? avatarId} size={20} />
       {authUser.username} · LOGOUT
@@ -787,28 +766,10 @@ export function App() {
         setAuthPage('register');
         window.scrollTo({ top: 0 });
       }}
-      className="fixed top-0 right-0 z-50 h-[32px] bg-[#00a800] hover:bg-[#00c400] text-white text-[12px] font-bold tracking-[0.4px] pl-[24px] pr-[28px] rounded-bl-[4px] flex items-center gap-2 transition-colors cursor-pointer"
+      className="fixed top-0 right-0 z-50 h-[32px] bg-hot hover:bg-hot text-ink text-[12px] font-bold pl-[24px] pr-[28px] flex items-center gap-2 transition-colors cursor-pointer"
     >
       REGISTER | LOGIN
     </button>
-  );
-
-  const roomCornerBtn = game && (
-    <button
-      type="button"
-      onClick={copyInviteLink}
-      className="fixed top-0 right-0 z-50 h-[32px] bg-[#00a800] hover:bg-[#00c400] text-white text-[12px] font-bold tracking-[0.4px] pl-[20px] pr-[24px] rounded-bl-[4px] flex items-center gap-2 transition-colors cursor-pointer tabular"
-    >
-      <span className={`w-2 h-2 rounded-full ${connected ? 'bg-white' : 'bg-amber-300 animate-pulse'}`} />
-      {copied ? 'COPIED!' : `ROOM ${game.roomCode}`}
-    </button>
-  );
-
-  const chrome = (
-    <>
-      <Sidebar active={sidebarActive} onlineCount={onlineCount} inRoom={Boolean(game)} onSelect={handleSidebarSelect} />
-      {!game ? authCornerBtn : roomCornerBtn}
-    </>
   );
 
   const infoModals =
@@ -837,36 +798,36 @@ export function App() {
         onClose={() => setInfoModal(null)}
       />
     ) : infoModal ? (
-      <div className="fixed inset-0 z-70 bg-black/75 flex items-center justify-center p-4" onClick={() => setInfoModal(null)}>
-        <div className="w-full max-w-2xl max-h-[85vh] overflow-y-auto rounded-[8px] border border-[#2e2e2e] bg-[#161616] p-6 space-y-4 shadow-2xl" onClick={(e) => e.stopPropagation()}>
-          <div className="flex items-center justify-between border-b border-[#2a2a2a] pb-3">
-            <h2 className="font-display text-xl text-white uppercase tracking-wide">
+      <div className="fixed inset-0 z-70 bg-ink/70 flex items-center justify-center p-4" onClick={() => setInfoModal(null)}>
+        <div className="w-full max-w-2xl max-h-[85vh] overflow-y-auto border border-ink bg-white p-6 space-y-4 shadow-[6px_6px_0_#0A0A0A]" onClick={(e) => e.stopPropagation()}>
+          <div className="flex items-center justify-between border-b border-ink pb-3">
+            <h2 className="font-display text-xl text-ink ">
               {infoModal === 'learn' ? 'Learn to play' : 'Special cards (18)'}
             </h2>
-            <button type="button" onClick={() => setInfoModal(null)} className="px-2.5 py-1 rounded text-xs font-semibold bg-[#242424] text-[#d4d4d4] hover:text-white cursor-pointer">
+            <button type="button" onClick={() => setInfoModal(null)} className="px-2.5 py-1 text-xs font-semibold bg-white text-ink/70 hover:text-ink cursor-pointer">
               Close
             </button>
           </div>
           {infoModal === 'learn' ? (
-            <div className="space-y-4 text-sm text-[#d4d4d4] leading-relaxed">
+            <div className="space-y-4 text-sm text-ink/70 leading-relaxed">
               <p>
-                <strong className="text-white">Goal:</strong> Win piles (tricks) the <strong className="text-[#00a800]">exact</strong> number of times you predict each round.
+                <strong className="text-ink">Goal:</strong> Win piles (tricks) the <strong className="text-ink">exact</strong> number of times you predict each round.
               </p>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
-                <div className="rounded-[6px] border border-[#2e2e2e] bg-[#1e1e1e] p-3 space-y-1">
-                  <div className="font-bold text-white uppercase">1. 10 Rounds &amp; Random Trump</div>
+                <div className=" border border-ink bg-white p-3 space-y-1">
+                  <div className="font-bold text-ink ">1. 10 Rounds &amp; Random Trump</div>
                   <p>Round N deals N cards (1→10) with a random trump color every round.</p>
                 </div>
-                <div className="rounded-[6px] border border-[#2e2e2e] bg-[#1e1e1e] p-3 space-y-1">
-                  <div className="font-bold text-white uppercase">2. Guess Your Tricks</div>
+                <div className=" border border-ink bg-white p-3 space-y-1">
+                  <div className="font-bold text-ink ">2. Guess Your Tricks</div>
                   <p>Hook Rule applies from Round 2 in Classic mode (exempt Round 1).</p>
                 </div>
-                <div className="rounded-[6px] border border-[#2e2e2e] bg-[#1e1e1e] p-3 space-y-1">
-                  <div className="font-bold text-white uppercase">3. Scoring</div>
-                  <p>Exact: <strong className="text-[#8ef27b]">+20 + 10 × tricks</strong>. Miss: <strong className="text-rose-300">−10 × |diff|</strong>.</p>
+                <div className=" border border-ink bg-white p-3 space-y-1">
+                  <div className="font-bold text-ink ">3. Scoring</div>
+                  <p>Exact: <strong className="text-ink">+20 + 10 × tricks</strong>. Miss: <strong className="text-ink">−10 × |diff|</strong>.</p>
                 </div>
-                <div className="rounded-[6px] border border-[#2e2e2e] bg-[#1e1e1e] p-3 space-y-1">
-                  <div className="font-bold text-white uppercase">4. Trick Hierarchy</div>
+                <div className=" border border-ink bg-white p-3 space-y-1">
+                  <div className="font-bold text-ink ">4. Trick Hierarchy</div>
                   <p><strong>Salamander (void) → Komodo → First Dragon → T-Rex → Highest Trump → Highest Lead → First Snake-tier</strong>.</p>
                 </div>
               </div>
@@ -875,12 +836,9 @@ export function App() {
                   type="button"
                   onClick={() => {
                     setInfoModal(null);
-                    if (!game) {
-                      setPlayModalOpen(true);
-                      window.scrollTo({ top: 0 });
-                    }
+                    if (!game) openPlay();
                   }}
-                  className="px-4 py-2 rounded-[5px] bg-[#00a800] hover:bg-[#00c400] text-white text-xs font-bold uppercase cursor-pointer"
+                  className="px-4 py-2 bg-hot hover:bg-hot text-ink text-xs font-bold cursor-pointer"
                 >
                   {game ? 'Back to Table' : 'Create Private Room'}
                 </button>
@@ -891,14 +849,14 @@ export function App() {
               {SPECIAL_CARD_IDS.map((id) => {
                 const meta = SPECIAL_CARD_META[id];
                 return (
-                  <div key={id} className="flex gap-3 rounded-[6px] border border-[#2e2e2e] bg-[#1d1d1d] p-2.5 items-center">
+                  <div key={id} className="flex gap-3 border border-ink bg-white p-2.5 items-center">
                     <CardView card={{ id: `preview-${id}`, kind: 'special', specialId: id }} compact colorblindMode={colorblindMode} />
                     <div className="min-w-0 space-y-1">
                       <div className="flex items-center gap-2">
-                        <span className="font-bold text-sm text-white">{meta.name}</span>
-                        <span className="text-[10px] px-1.5 py-0.5 rounded bg-[#2d2d2d] text-[#cfcfcf] tabular">×{meta.defaultCount}</span>
+                        <span className="font-bold text-sm text-ink">{meta.name}</span>
+                        <span className="text-[10px] px-1.5 py-0.5 bg-white text-ink/70 tabular">×{meta.defaultCount}</span>
                       </div>
-                      <p className="text-xs text-[#b5b5b5] leading-snug">{meta.summary}</p>
+                      <p className="text-xs text-ink/70 leading-snug">{meta.summary}</p>
                     </div>
                   </div>
                 );
@@ -918,7 +876,7 @@ export function App() {
   );
 
   const toastEl = toast && (
-    <div className="fixed bottom-4 left-1/2 -translate-x-1/2 z-80 rounded-[5px] bg-black border border-white/20 px-4 py-2 text-xs text-white shadow-xl">
+    <div className="fixed bottom-4 left-1/2 -translate-x-1/2 z-80 bg-white border border-ink px-4 py-2 text-xs text-ink shadow-[6px_6px_0_#0A0A0A]">
       {toast}
     </div>
   );
@@ -948,19 +906,19 @@ export function App() {
   // ---------- RECONNECTING STATE (avoids flashing home screen on reload) ----------
   if (session && !game) {
     return (
-      <div className="min-h-screen bg-[#151515] text-white flex items-center justify-center p-6">
-        <div className="w-full max-w-sm rounded-[8px] border border-white/15 bg-[#1e1e1e] p-6 text-center space-y-4 shadow-2xl">
-          <div className="w-8 h-8 mx-auto rounded-full border-2 border-[#00a800] border-t-transparent animate-spin" />
+      <div className="min-h-screen bg-white text-ink flex items-center justify-center p-6">
+        <div className="w-full max-w-sm border border-ink bg-white p-6 text-center space-y-4 shadow-[6px_6px_0_#0A0A0A]">
+          <div className="w-8 h-8 mx-auto rounded-full border-2 border-ink border-t-transparent animate-spin" />
           <div className="space-y-1">
-            <h1 className="font-display text-lg uppercase">Reconnecting</h1>
-            <p className="text-xs text-[#b5b5b5]">
-              Joining room <strong className="font-mono text-white">{session.roomCode}</strong>…
+            <h1 className="font-display text-lg ">Reconnecting</h1>
+            <p className="text-xs text-ink/70">
+              Joining room <strong className="font-mono text-ink">{session.roomCode}</strong>…
             </p>
           </div>
           <button
             type="button"
             onClick={leaveRoom}
-            className="px-4 py-2 rounded-[4px] border border-white/25 hover:border-white text-xs font-bold uppercase text-[#d4d4d4] hover:text-white cursor-pointer"
+            className="px-4 py-2 border border-ink hover:border-ink text-xs font-bold text-ink/70 hover:text-ink cursor-pointer"
           >
             Leave Room
           </button>
@@ -974,206 +932,126 @@ export function App() {
   if (!session || !game) {
     return (
       <>
-        {chrome}
-        <main className="ml-[48px] sm:ml-[56px] min-h-screen px-6 sm:px-14 lg:px-16">
-          <div className="w-full max-w-[1120px] mx-auto">
-            <section className="min-h-screen py-16 sm:py-10 grid grid-cols-1 lg:grid-cols-[1.05fr_0.95fr] items-center gap-10 lg:gap-12">
-              <div>
-                <div className="w-[68px] h-[68px] bg-white rounded-[10px] flex items-center justify-center mb-7 overflow-hidden" aria-label="Lisko Logo">
-                  <svg viewBox="0 0 64 64" width="64" height="64">
-                    <rect width="64" height="64" fill="#ffffff" />
-                    <path d="M8 46 Q28 52 56 64 L44 64 Q22 56 6 50 Z" fill="#5d3a1a" />
-                    <path d="M16 20 C16 10, 32 8, 42 16 C50 22, 56 32, 54 44 C52 54, 40 54, 34 46 C26 36, 16 32, 16 20 Z" fill="#8ee000" stroke="#1d3b00" strokeWidth="2.2" />
-                    <circle cx="24" cy="18" r="3" fill="#ffffff" stroke="#1d3b00" strokeWidth="1.5" />
-                    <circle cx="23.5" cy="18" r="1.2" fill="#000000" />
-                  </svg>
-                </div>
-
-                <h1 className="font-display text-[30px] sm:text-[42px] leading-[1.12] tracking-[0.5px] text-white mb-5 uppercase">
-                  ONLINE CARD GAME
-                  <br />
-                  FOR 2–6 PLAYERS
-                </h1>
-
-                <p className="text-[15.5px] leading-[1.62] text-[#d4d4d4] max-w-[440px] mb-7">
-                  <strong className="text-white font-bold">Lisko</strong>{' '}
-                  <span className="text-[#9e9e9e] text-[14.5px]">(Finnish for &quot;Lizard&quot;)</span> is a{' '}
-                  <span className="underline underline-offset-[3px]">private</span> online card game where your goal is to win piles exactly as many times as you predict.
-                </p>
-
-                {rejoinSeat && (
-                  <div className="mb-5 max-w-[440px] rounded-[5px] border border-[#00a800] bg-[#00a800]/10 p-4 flex flex-wrap items-center justify-between gap-3">
-                    <p className="text-[14px] text-white">
-                      Your seat in room <strong className="font-mono tracking-wider">{rejoinSeat.roomCode}</strong> is still open.
-                    </p>
-                    <div className="flex items-center gap-2">
-                      <button
-                        type="button"
-                        onClick={() => rejoinRoom(rejoinSeat)}
-                        className="rounded-[4px] bg-[#00a800] hover:bg-[#00c400] text-white px-4 py-2.5 text-[13px] font-bold uppercase cursor-pointer"
-                      >
-                        Rejoin Game
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => updateRejoinSeat(null)}
-                        aria-label="Dismiss rejoin"
-                        className="px-2 py-2 text-[#b5b5b5] hover:text-white cursor-pointer bg-transparent border-0"
-                      >
-                        ×
-                      </button>
-                    </div>
-                  </div>
-                )}
-
-                <div className="flex flex-wrap gap-3.5 mb-5">
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setError(null);
-                      setPlayModalOpen(true);
-                      window.scrollTo({ top: 0 });
-                    }}
-                    className="inline-flex items-center gap-2 px-[22px] py-[13px] text-[14px] font-bold tracking-[0.4px] rounded-[5px] uppercase bg-[#00a800] hover:bg-[#00c400] border-[1.5px] border-[#00a800] text-white cursor-pointer"
-                  >
-                    PLAY LISKO →
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => document.getElementById('learn')?.scrollIntoView({ behavior: 'smooth' })}
-                    className="inline-flex items-center gap-2 px-[22px] py-[13px] text-[14px] font-bold tracking-[0.4px] rounded-[5px] uppercase bg-transparent hover:bg-white/10 border-[1.5px] border-[#e0e0e0] text-white cursor-pointer"
-                  >
-                    LEARN IN 2 MINUTES →
+        {crewStatus === 'checking' ? (
+          <div className="min-h-screen bg-ink" />
+        ) : crewStatus === 'locked' && !doorSkipped && !initialRoomCode ? (
+          <Door
+            onSkip={() => {
+              try {
+                sessionStorage.setItem(DOOR_SKIPPED_KEY, '1');
+              } catch {}
+              setDoorSkipped(true);
+            }}
+          />
+        ) : playModalOpen ? (
+          <div className="min-h-[100dvh] bg-white text-ink flex flex-col">
+            <TopBar onHome={() => setPlayModalOpen(false)}>
+              <TopBarButton onClick={() => setPlayModalOpen(false)}>Back</TopBarButton>
+            </TopBar>
+            <h1 className="sr-only">Play Lisko</h1>
+            <div className="flex-1 grid grid-cols-1 lg:grid-cols-2">
+              <section className="relative overflow-hidden bg-sky border-b-[6px] lg:border-b-0 lg:border-r-[6px] border-ink p-5 sm:p-8 flex flex-col gap-4">
+                <div aria-hidden="true" className="lk-dots absolute inset-0 opacity-60" />
+                <h2 className="lk-drop relative m-0 font-display text-[clamp(36px,5vw,64px)]">Who’s playing?</h2>
+                <div className="relative flex flex-wrap gap-2">
+                  <input
+                    type="text"
+                    value={displayName}
+                    onChange={(e) => setDisplayName(e.target.value)}
+                    maxLength={20}
+                    aria-label="Player name"
+                    placeholder={authUser?.username ?? 'Player name'}
+                    className="flex-1 min-w-[180px] h-[52px] px-3 text-[18px] font-bold"
+                  />
+                  <button type="button" onClick={() => setDisplayName(makeRandomPlayerName())} className="lk-btn lk-btn-sun h-[52px]">
+                    Surprise me
                   </button>
                 </div>
-
-                <div className="flex items-center gap-2 text-[13px] text-[#8a8a8a]">
-                  <span>10–30 minutes per game (based on players)</span>
+                <div className="relative flex-1 min-h-[160px] flex items-center justify-center">
+                  <span key={avatarId} className="lk-pop block rotate-[-3deg] shadow-[10px_10px_0_#0A0A0A]">
+                    <Avatar id={avatarId} size={220} className="border-[6px]" />
+                  </span>
                 </div>
-              </div>
-
-              <div className="relative h-[320px] sm:h-[440px] flex items-center justify-center">
-                <svg className="absolute inset-0 w-full h-full pointer-events-none opacity-[0.16]" viewBox="0 0 500 440" fill="none" stroke="#888888" strokeWidth="2" strokeLinecap="round" aria-hidden="true">
-                  <path d="M90 110 C70 60, 110 20, 155 40 C190 55, 185 110, 150 120" />
-                  <circle cx="105" cy="95" r="5" />
-                  <path d="M180 120 Q230 70 280 115 Q260 155 210 150 Z" />
-                  <circle cx="242" cy="115" r="10" />
-                  <path d="M295 160 L315 125 L345 145 L375 125 L395 160 Q390 215 345 215 Q300 215 295 160 Z" />
-                  <path d="M350 280 L415 215 L455 290 Q405 310 350 280 Z" />
-                </svg>
-
-                <button type="button" onClick={() => setInfoModal('cards')} className="hero-card hero-card-croc" title="View Crocodile & special cards">
-                  <div className="text-[16px] font-bold tracking-[-0.2px]">Crocodile</div>
-                  <div className="flex-1 flex items-center justify-center">
-                    <svg viewBox="0 0 120 140" width="110" height="130">
-                      <path d="M35 28 C65 18, 92 38, 86 72 C82 95, 58 118, 22 122 C16 116, 26 105, 42 96 C62 85, 68 62, 56 44 C48 34, 34 38, 35 28 Z" fill="#8b9e4b" stroke="#2c3a16" strokeWidth="2.5" />
-                      <path d="M22 122 L48 110 L42 126 Z" fill="#6d7f36" stroke="#2c3a16" strokeWidth="2" />
-                      <circle cx="38" cy="108" r="2.5" fill="#111" />
-                    </svg>
-                  </div>
+                <div className="relative bg-white border-[6px] border-ink p-2">
+                  <AvatarPicker value={avatarId} onChange={handleSelectAvatar} size={46} />
+                </div>
+              </section>
+              <div className="flex flex-col">
+                <button
+                  type="button"
+                  onClick={() => {
+                    const typed = displayName.trim();
+                    if (typed) saveDisplayName(typed);
+                    void handleCreateRoom();
+                  }}
+                  disabled={busy}
+                  className="group flex-1 min-h-[180px] text-left bg-hot text-ink border-0 border-b-[6px] border-ink p-6 sm:p-10 cursor-pointer disabled:opacity-50"
+                >
+                  <span className="block whitespace-nowrap font-black leading-[0.9] text-[clamp(34px,5vw,72px)] transition-[font-stretch] duration-300 [font-stretch:110%] group-hover:[font-stretch:150%]">Create Room</span>
+                  <span className="block mt-3 text-[16px] font-bold">You get a 6-letter code and all the power.</span>
                 </button>
-
-                <button type="button" onClick={() => setInfoModal('cards')} className="hero-card hero-card-trex" title="View T-Rex & special cards">
-                  <div className="text-[16px] font-bold tracking-[-0.2px]">T-Rex</div>
-                  <div className="flex-1 flex items-center justify-center">
-                    <svg viewBox="0 0 120 140" width="110" height="130">
-                      <path d="M64 20 C84 18, 96 32, 92 48 C88 58, 76 58, 72 68 C82 84, 78 108, 62 124 L48 124 L54 102 C38 106, 26 116, 18 124 L14 114 C26 96, 36 80, 48 64 C52 54, 48 34, 64 20 Z" fill="#b4a758" stroke="#3d3510" strokeWidth="2.5" />
-                      <circle cx="78" cy="34" r="2.5" fill="#111" />
-                    </svg>
-                  </div>
+                <button
+                  type="button"
+                  onClick={() => {
+                    const typed = displayName.trim();
+                    if (typed) saveDisplayName(typed);
+                    setError(null);
+                    setPlayModalOpen(false);
+                    setJoinCodeOpen(true);
+                  }}
+                  disabled={busy}
+                  className="group flex-1 min-h-[160px] text-left bg-white text-ink border-0 border-b-[6px] border-ink p-6 sm:p-10 cursor-pointer disabled:opacity-50"
+                >
+                  <span className="block whitespace-nowrap font-black leading-[0.9] text-[clamp(34px,5vw,72px)] transition-[font-stretch] duration-300 [font-stretch:75%] group-hover:[font-stretch:125%]">Join Room</span>
+                  <span className="block mt-3 text-[16px] font-bold">Got a code? Six letters. Ask whoever keeps saying “just join, bro”.</span>
                 </button>
-
-                <button type="button" onClick={() => setInfoModal('learn')} className="hero-card hero-card-dragon" title="Dragon — Highest base card">
-                  <div className="text-[16px] font-bold tracking-[-0.2px]">Dragon</div>
-                  <div className="flex-1 flex items-center justify-center">
-                    <svg viewBox="0 0 140 165" width="132" height="155">
-                      <path d="M68 74 L14 44 L18 108 L54 96 Z" fill="#a82610" stroke="#3b0c04" strokeWidth="2.5" />
-                      <path d="M84 74 L132 48 L124 112 L94 96 Z" fill="#a82610" stroke="#3b0c04" strokeWidth="2.5" />
-                      <path d="M74 22 C88 18, 102 26, 98 38 C94 48, 82 48, 80 64 C92 84, 96 118, 82 148 C64 156, 48 144, 52 118 C54 98, 62 82, 66 64 C66 48, 62 30, 74 22 Z" fill="#c94318" stroke="#3b0c04" strokeWidth="2.5" />
-                      <path d="M84 22 L96 8 M92 24 L106 14" stroke="#3b0c04" strokeWidth="3" strokeLinecap="round" />
-                      <circle cx="84" cy="32" r="2.5" fill="#ffd740" />
-                    </svg>
-                  </div>
-                </button>
-              </div>
-            </section>
-
-            <HomeSections
-              colorblindMode={colorblindMode}
-              onCreateRoom={() => {
-                setError(null);
-                setPlayModalOpen(true);
-                window.scrollTo({ top: 0 });
-              }}
-            />
-          </div>
-        </main>
-
-        {playModalOpen && (
-          <div className="fixed inset-0 z-50 bg-[#151515] text-white overflow-y-auto ml-[40px] sm:ml-[56px]">
-            <div className="max-w-[1160px] mx-auto px-6 sm:px-14 pt-12 pb-20 space-y-12">
-              <h1 className="font-display text-[36px] sm:text-[42px] leading-none uppercase text-white">Play Lisko</h1>
-              <div className="grid grid-cols-1 lg:grid-cols-2 gap-10 lg:gap-14 items-start">
-                <section className="space-y-4">
-                  <h2 className="font-display text-[20px] uppercase text-white">2–6 Players</h2>
-                  <button
-                    type="button"
-                    onClick={handleCreateRoom}
-                    disabled={busy}
-                    className="w-full text-left rounded-[4px] border border-white/20 hover:border-[#00a800] bg-white/[0.03] hover:bg-white/[0.05] p-6 space-y-2 transition-colors cursor-pointer disabled:opacity-50"
-                  >
-                    <div className="text-[16px] font-bold text-white">Create Room</div>
-                    <p className="text-[13px] text-[#b5b5b5]">Host a private 6-letter room code table for up to 6 players.</p>
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setError(null);
-                      setPlayModalOpen(false);
-                      setJoinCodeOpen(true);
-                    }}
-                    disabled={busy}
-                    className="w-full text-left rounded-[4px] border border-white/20 hover:border-[#00a800] bg-white/[0.03] hover:bg-white/[0.05] p-6 space-y-2 transition-colors cursor-pointer disabled:opacity-50"
-                  >
-                    <div className="text-[16px] font-bold text-white">Join Room</div>
-                    <p className="text-[13px] text-[#b5b5b5]">Enter a 6-letter room code to join a friend&rsquo;s private table.</p>
-                  </button>
-                </section>
-
-                <section className="rounded-[4px] border border-white/15 bg-white/[0.06] p-7 space-y-5">
-                  <div>
-                    <div className="text-[16px] font-bold text-white">
-                      {authUser ? `Signed in as ${authUser.username}` : 'Create an account'}
-                    </div>
-                    <p className="text-[13.5px] text-[#c5c5c5]">
-                      {authUser ? 'Your account is active.' : 'Username + password only. No email required.'}
-                    </p>
-                  </div>
+                <section className="bg-sun p-5 sm:px-10 flex flex-wrap items-center justify-between gap-3">
+                  <p className="m-0 max-w-[26em] text-[15px] font-bold">
+                    {authUser
+                      ? `Signed in as ${authUser.username}. Your name, face and wins are saved.`
+                      : 'No account needed. One keeps your name and face, and puts you on the leaderboard.'}
+                  </p>
                   {!authUser && (
-                    <>
-                      <ul className="list-[square] pl-6 space-y-1.5 text-[14px] text-white marker:text-white">
-                        <li>Keep a unique username</li>
-                        <li>Save your selected animal avatar</li>
-                        <li>Auto-fill your player name when joining rooms</li>
-                        <li>Appear on the leaderboard, with rivals and clans</li>
-                      </ul>
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setPlayModalOpen(false);
-                          setAuthPage('register');
-                          window.scrollTo({ top: 0 });
-                        }}
-                        className="inline-flex items-center gap-2 rounded-[4px] bg-[#00a800] hover:bg-[#00c400] text-white text-[13px] font-bold uppercase px-5 py-3 cursor-pointer"
-                      >
-                        Create Account
-                      </button>
-                    </>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setPlayModalOpen(false);
+                        setAuthPage('register');
+                        window.scrollTo({ top: 0 });
+                      }}
+                      className="lk-btn"
+                    >
+                      Create Account
+                    </button>
                   )}
                 </section>
               </div>
             </div>
           </div>
+        ) : learnOpen ? (
+          <div className="min-h-screen bg-white text-ink">
+            <TopBar onHome={() => setLearnOpen(false)}>
+              <TopBarButton onClick={() => setLearnOpen(false)}>Back</TopBarButton>
+            </TopBar>
+            <div className="w-full max-w-[1120px] mx-auto px-5 sm:px-10">
+              <HomeSections colorblindMode={colorblindMode} onCreateRoom={openPlay} />
+            </div>
+          </div>
+        ) : joinCodeOpen || namePromptAction ? (
+          <div className="min-h-screen bg-sun" />
+        ) : (
+          <Home
+            avatarId={avatarId}
+            colorblindMode={colorblindMode}
+            signedInAs={authUser?.username ?? null}
+            rejoinRoomCode={rejoinSeat?.roomCode ?? null}
+            onRejoin={() => rejoinSeat && rejoinRoom(rejoinSeat)}
+            onDismissRejoin={() => updateRejoinSeat(null)}
+            onPickAvatar={handleSelectAvatar}
+            onPlay={openPlay}
+            onOpen={openHomePage}
+            onLogout={handleLogout}
+          />
         )}
 
         {joinCodeOpen && (

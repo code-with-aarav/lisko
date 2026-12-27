@@ -7,3 +7,6 @@ dist
 coverage
 playwright-report
 test-results
+
+# Friend photos stay out of git. Only the encrypted vault in apps/web/public/crew is committed.
+crew-private/

@@ -7,6 +7,8 @@ const shot = (page: Page, name: string) =>
 
 async function newPage(browser: Browser, name: string, viewport = { width: 1280, height: 800 }) {
   const ctx = await browser.newContext({ viewport });
+  // The password door has its own check in match.spec.ts.
+  await ctx.addInitScript(() => sessionStorage.setItem('lisko_door_skipped_v1', '1'));
   const page = await ctx.newPage();
   const errors: string[] = [];
   page.on('pageerror', (e) => errors.push(e.message));
@@ -147,6 +149,7 @@ test('AC-021..AC-026: table options, spectator, keyboard play, history, bot and 
 
 test('AC-027, AC-028, AC-032: accounts, clan, leaderboard and install files', async ({ browser }) => {
   const { page, close } = await newPage(browser, 'Eve');
+  await page.getByRole('button', { name: 'Menu' }).click();
   await page.getByRole('button', { name: 'Leaderboard' }).first().click();
   await page.getByRole('button', { name: /Sign in to see it/i }).click();
   await expect(page.getByLabel(/Stay signed in/)).toBeChecked();
@@ -154,6 +157,7 @@ test('AC-027, AC-028, AC-032: accounts, clan, leaderboard and install files', as
   await shot(page, '12-login');
   await page.request.post('/api/v1/auth/register', { data: { username: `Eve${Date.now() % 1e6}`, password: 'password123' } });
   await page.goto('/');
+  await page.getByRole('button', { name: 'Menu' }).click();
   await page.getByRole('button', { name: 'Leaderboard' }).first().click();
   await page.getByRole('tab', { name: 'Clans' }).click();
   await page.getByLabel('Your clan').fill('Geckos');
