@@ -1,17 +1,24 @@
 # Your own sound clips
 
-Lisko makes all of its own sounds, music and voice lines, so this folder ships empty.
+Lisko makes its own sounds, music and spoken lines, so this folder ships without clips.
 
-To play one of your own clips at a moment in the game, put the file here and name it in `sounds.json`:
+To play a real clip at a moment in the game, drop an `.mp3` here named after the moment. Nothing else to edit:
 
-```json
-{
-  "exact": "nailed-it.mp3",
-  "miss": "oh-no.mp3",
-  "victory": "winner.mp3"
-}
-```
+| File | Plays when |
+|---|---|
+| `start.mp3` | the first cards are dealt |
+| `exact.mp3` | you hit your guess exactly |
+| `miss.mp3` | you miss your guess |
+| `win.mp3` | a pile is won (plays only sometimes) |
+| `void.mp3` | a pile is cancelled |
+| `victory.mp3` | you win the game |
+| `defeat.mp3` | you lose the game |
+| `last.mp3` | you finish last |
+| `slow.mp3` | you sit on your turn for 20 seconds |
+| `risk.mp3` | someone uses Risk it! |
+| `kicked.mp3` | the host removes you |
+| `dragon.mp3`, `komodo.mp3`, `t_rex.mp3`, `ambush.mp3`, `hedgehog.mp3`, `blizzard.mp3`, `golden_egg.mp3`, `chaos.mp3` | that card or twist is played |
 
-Moments you can use: `exact`, `miss`, `victory`, `defeat`, `win`, `void`, `dragon`, `komodo`, `t_rex`, `ambush`, `blizzard`, `chaos`, `golden_egg`.
+A moment without a file falls back to the spoken line. To use a different file name, list it in `sounds.json`, for example `{ "miss": "oh-no.mp3" }`.
 
-A clip replaces the spoken line for that moment. Keep clips short (under 5 seconds) and only add audio you have the right to use: this repository is public.
+Keep clips under 5 seconds, and only add audio you have the right to use: this repository is public.

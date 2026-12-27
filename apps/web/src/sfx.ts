@@ -131,18 +131,11 @@ function pickVoice(): SpeechSynthesisVoice | undefined {
   return all.find((v) => v.lang === 'hi-IN') ?? all.find((v) => v.lang === 'en-IN') ?? all.find((v) => v.lang.startsWith('en'));
 }
 
-function shout(kind: SoundId): void {
-  if (!voicesOn || typeof window === 'undefined') return;
-  loadClips();
-  const clip = clips?.[kind];
-  if (clip && /^[\w.-]+$/.test(clip)) {
-    const el = new Audio(`/sounds/${clip}`);
-    el.volume = 0.8;
-    void el.play().catch(() => {});
-    return;
-  }
+/** Moments with no clip file, so they are only asked for once. */
+const noClip = new Set<string>();
+
+function speak(kind: SoundId): void {
   const lines = LINES[kind];
-  if (Math.random() > (CHANCE[kind] ?? 1)) return;
   if (!lines || !window.speechSynthesis || typeof SpeechSynthesisUtterance === 'undefined') return;
   const say = new SpeechSynthesisUtterance(lines[Math.floor(Math.random() * lines.length)]!);
   const voice = pickVoice();
@@ -155,6 +148,30 @@ function shout(kind: SoundId): void {
   say.volume = 0.9;
   window.speechSynthesis.cancel();
   window.speechSynthesis.speak(say);
+}
+
+/**
+ * Plays the group's own clip for this moment when there is one, and speaks a line when there is not.
+ * A clip is found by name (public/sounds/exact.mp3) or through sounds.json.
+ */
+function shout(kind: SoundId): void {
+  if (!voicesOn || typeof window === 'undefined') return;
+  if (Math.random() > (CHANCE[kind] ?? 1)) return;
+  loadClips();
+  const listed = clips?.[kind];
+  const file = listed && /^[\w.-]+$/.test(listed) ? listed : `${kind}.mp3`;
+  if (noClip.has(file) || typeof Audio === 'undefined') return speak(kind);
+  const el = new Audio(`/sounds/${file}`);
+  el.volume = 0.85;
+  let spoken = false;
+  const fallBack = () => {
+    if (spoken) return;
+    spoken = true;
+    noClip.add(file);
+    speak(kind);
+  };
+  el.addEventListener('error', fallBack, { once: true });
+  void el.play().catch(fallBack);
 }
 
 /* ---------- Music: a small synthesised loop ---------- */
