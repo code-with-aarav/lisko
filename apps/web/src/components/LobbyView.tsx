@@ -1,15 +1,17 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import {
   SPECIAL_CARD_IDS,
   SPECIAL_CARD_META,
   createDefaultDeckSettings,
   normalizeSpecialRules,
+  type AvatarId,
   type DeckSettings,
   type RoomChatMessage,
   type RoomSettings,
   type SanitizedGameState,
   type SpecialRulesSettings,
 } from '@lisko/shared';
+import { CrewImage, useCrewMember } from '../crew/CrewContext';
 import { Avatar } from './Avatar';
 import { ChatLine, GifButton } from './ChatExtras';
 import { DeckConfigurator } from './DeckConfigurator';
@@ -72,6 +74,25 @@ function detectModeCard(settings: RoomSettings, customOpen: boolean): ModeCardId
   if (settings.mode === 'beginner' && !hasAnySpecialEnabled(settings.deck)) return 'beginner';
   if (settings.mode === 'classic' && !hasAnySpecialEnabled(settings.deck)) return 'default';
   return 'custom';
+}
+
+const SEAT_TINTS = ['#45BEFF', '#FFC400', '#FF5A4F', '#FF8A1F', '#3DDC68', '#B06BFF'];
+
+/** One player's tile in the lobby: their face on their colour, with their name underneath. */
+function Seat({ avatarId, tint, index, children }: { avatarId: AvatarId | undefined; tint: string; index: number; children: ReactNode }) {
+  const friend = useCrewMember(avatarId);
+  return (
+    <div className="lk-pop flex flex-col min-w-0" style={{ background: friend?.color ?? tint, animationDelay: `${index * 60}ms` }}>
+      <div className="h-[104px] overflow-hidden flex items-end justify-center">
+        {friend ? (
+          <CrewImage photo={friend.avatar} alt="" eager className="h-[100px] w-auto max-w-none" />
+        ) : (
+          <Avatar id={avatarId} size={76} className="mb-3 border-4" />
+        )}
+      </div>
+      <div className="bg-ink text-white px-2 py-1.5 space-y-0.5">{children}</div>
+    </div>
+  );
 }
 
 export function LobbyView({
@@ -300,6 +321,7 @@ export function LobbyView({
       {/* LEFT SIDEBAR: PRIVATE ROOM + PLAYERS + ACTIONS + CHAT */}
       <aside className="contents bg-white lg:border-r border-ink lg:flex flex-col justify-between lg:h-screen lg:sticky lg:top-0">
         <div className="order-1 p-5 max-lg:pt-11 space-y-5 lg:overflow-y-auto">
+          <div className="bg-hot -mx-5 -mt-5 max-lg:-mt-11 max-lg:pt-11 p-5 space-y-3 border-b-0">
           <div ref={menuRef} className="relative flex items-center gap-3">
             <button
               type="button"
@@ -314,7 +336,7 @@ export function LobbyView({
                 <line x1="3" y1="18" x2="21" y2="18" />
               </svg>
             </button>
-            <h1 className="font-display text-[22px] leading-none">Private Room</h1>
+            <h1 className="font-display text-[20px] leading-none">Private Room</h1>
 
             {menuOpen && (
               <div className="absolute top-8 left-0 z-50 min-w-[248px] border border-ink bg-white shadow-[10px_10px_0_rgba(255,255,255,0.1)]">
@@ -376,20 +398,20 @@ export function LobbyView({
               onClick={onCopyCode}
               title="Copy code"
               aria-label={`Copy room code ${game.roomCode}`}
-              className="group relative inline-flex items-center justify-center border border-ink bg-ink/5 hover:border-ink hover:bg-sun px-3 py-1 cursor-pointer transition-colors"
+              className="group relative block w-full text-left bg-transparent border-0 p-0 cursor-pointer"
             >
               <span
-                className={`inline-flex items-center gap-1.5 transition-opacity ${
+                className={`block transition-opacity ${
                   copiedCode ? 'opacity-0' : 'group-hover:opacity-0'
                 }`}
               >
-                <span className="text-[10.5px] font-bold text-ink/70">Code</span>
-                <span className="font-mono text-[13px] font-bold text-ink tabular">
+                <span className="sr-only">Code</span>
+                <span className="block font-black leading-[0.85] text-[clamp(40px,4.6vw,60px)] text-ink [font-stretch:125%] transition-[font-stretch] duration-300 group-hover:[font-stretch:150%]">
                   {game.roomCode}
                 </span>
               </span>
               <span
-                className={`absolute inset-0 flex items-center justify-center text-[11px] font-bold uppercase tracking-[0.4px] text-white transition-opacity pointer-events-none ${
+                className={`absolute inset-0 flex items-center bg-ink text-white px-3 text-[22px] font-black transition-opacity pointer-events-none ${
                   copiedCode ? 'opacity-100' : 'opacity-0 group-hover:opacity-100'
                 }`}
               >
@@ -398,73 +420,57 @@ export function LobbyView({
             </button>
           </div>
 
+          </div>
+
           {/* Player Cards */}
-          <div className="space-y-1.5">
+          <div className="grid grid-cols-2 gap-1 bg-ink border-y-[6px] border-ink -mx-5 mt-0!">
             {game.players.map((p, idx) => {
               const isMe = p.id === game.myId;
               const myTeam = p.team ?? (idx % 2 === 0 ? 'A' : 'B');
               const canSwitch = isMe || isHost;
               return (
-                <div key={p.id} className={`relative ${p.isHost ? 'pt-3' : ''}`}>
-                  {p.isHost && (
-                    <span className="absolute top-0 left-[66px] text-[10.5px] font-bold text-ink leading-none">
-                      Host
-                    </span>
-                  )}
-                  <div className="flex items-center gap-2.5 border border-ink bg-ink/5 px-2.5 py-1.5">
-                    <Avatar id={p.avatarId} size={46} className="" />
-                    <div className="min-w-0 flex-1 space-y-1">
-                      <div className="flex items-center justify-between gap-2">
-                        <div className="flex items-center gap-2 min-w-0">
-                          <span className="font-bold text-[15px] text-ink truncate">{p.name}</span>
-                          {isMe && (
-                            <span className="px-1.5 py-0.5 bg-ink/5 text-ink/70 text-[11px] font-bold leading-none">
-                              You
-                            </span>
-                          )}
-                        </div>
-                        <span
-                          className={`w-2 h-2 rounded-full shrink-0 ${p.connected ? 'bg-hot' : 'bg-[#666]'}`}
-                          title={p.connected ? 'Connected' : 'Disconnected'}
-                        />
-                      </div>
-                      {rules.teams && (
-                        <div className="flex items-center gap-1 pt-0.5">
-                          {(['A', 'B'] as const).map((t) => {
-                            const active = myTeam === t;
-                            const cls = active
-                              ? t === 'A'
-                                ? 'bg-[#e99f00] text-black border-ink'
-                                : 'bg-purple-700 text-white border-ink'
-                              : 'bg-transparent text-ink/70 border-ink hover:border-ink';
-                            return (
-                              <button
-                                key={t}
-                                type="button"
-                                disabled={!canSwitch}
-                                onClick={() => onSetTeam(t, isMe ? undefined : p.id)}
-                                className={`px-2 py-0.5 border text-[10px] font-bold leading-tight ${cls} ${canSwitch ? 'cursor-pointer' : 'cursor-default opacity-75'}`}
-                              >
-                                Team {t}
-                              </button>
-                            );
-                          })}
-                        </div>
-                      )}
-                      {isHost && !isMe && (
-                        <button
-                          type="button"
-                          onClick={() => onKick(p.id)}
-                          className="text-[11px] font-semibold text-ink hover:text-ink cursor-pointer"
-                        >
-                          Kick
-                        </button>
-                      )}
-                    </div>
+                <Seat key={p.id} avatarId={p.avatarId} tint={SEAT_TINTS[idx % SEAT_TINTS.length]!} index={idx}>
+                  <div className="flex items-center gap-1.5 min-w-0">
+                    <span className="font-black text-[15px] truncate">{p.name}</span>
+                    {isMe && <span className="px-1 bg-sun text-ink text-[11px] font-black leading-tight">You</span>}
+                    <span
+                      className={`ml-auto w-2.5 h-2.5 rounded-full shrink-0 ${p.connected ? 'bg-mint' : 'bg-white/40'}`}
+                      title={p.connected ? 'Connected' : 'Disconnected'}
+                    />
                   </div>
-                </div>
+                  <div className="flex flex-wrap items-center gap-1.5 min-h-[18px] text-[11px] font-bold">
+                    {p.isHost && <span>Host</span>}
+                    {!p.connected && <span>Lost signal</span>}
+                    {rules.teams &&
+                      (['A', 'B'] as const).map((t) => {
+                        const active = myTeam === t;
+                        const cls = active ? (t === 'A' ? 'bg-[#e99f00] text-black border-ink' : 'bg-purple-700 text-white border-white') : 'bg-transparent text-white border-white/60';
+                        return (
+                          <button
+                            key={t}
+                            type="button"
+                            disabled={!canSwitch}
+                            onClick={() => onSetTeam(t, isMe ? undefined : p.id)}
+                            className={`px-2 py-0.5 border text-[10px] font-bold leading-tight ${cls} ${canSwitch ? 'cursor-pointer' : 'cursor-default opacity-75'}`}
+                          >
+                            Team {t}
+                          </button>
+                        );
+                      })}
+                    {isHost && !isMe && (
+                      <button type="button" onClick={() => onKick(p.id)} className="ml-auto bg-transparent border-0 p-0 text-sun underline font-black cursor-pointer">
+                        Kick
+                      </button>
+                    )}
+                  </div>
+                </Seat>
               );
             })}
+            {Array.from({ length: Math.max(0, game.settings.maxPlayers - game.players.length) }, (_, i) => (
+              <div key={`empty-${i}`} className="min-h-[96px] flex items-center justify-center bg-white text-ink/60 text-[13px] font-black border-4 border-dashed border-ink/40">
+                Empty seat
+              </div>
+            ))}
           </div>
 
           {(game.spectators?.length ?? 0) > 0 && (
@@ -501,9 +507,7 @@ export function LobbyView({
                 type="button"
                 disabled={!canStart}
                 onClick={onStartGame}
-                className={`px-4 py-2.5  text-[12px] font-bold uppercase tracking-[0.4px] transition-colors ${
-                  canStart ? 'bg-hot hover:bg-hot text-ink cursor-pointer' : 'bg-ink/5 text-ink/70 cursor-not-allowed'
-                }`}
+                className={canStart ? 'lk-btn lk-btn-sun flex-1 h-[60px] text-[22px]' : 'flex-1 border-4 border-dashed border-ink bg-white text-ink/70 px-3 py-3 text-[13px] font-black cursor-not-allowed'}
               >
                 {game.players.length < 2
                   ? 'START GAME (2+ PLAYERS REQUIRED)'
@@ -522,7 +526,7 @@ export function LobbyView({
             <button
               type="button"
               onClick={onCopyLink}
-              className="inline-flex items-center gap-1.5 px-3.5 py-2.5 border border-ink hover:border-ink hover:bg-ink/5 text-[12px] font-bold text-ink cursor-pointer"
+              className="lk-btn lk-btn-white h-[60px]"
             >
               {copiedLink ? 'Copied!' : 'Invite'}
             </button>
@@ -635,7 +639,7 @@ export function LobbyView({
 
       {/* RIGHT STAGE */}
       <main className="order-2 min-w-0 p-5 sm:p-10 lg:pt-8 space-y-8 lg:overflow-y-auto">
-        <nav className="inline-flex flex-wrap items-center bg-ink/5 p-0.5 gap-0.5">
+        <nav className="flex bg-ink max-w-[560px]">
           {([
             { id: 'setup', label: 'Game Setup' },
             { id: 'tips', label: 'Tips' },
@@ -645,8 +649,8 @@ export function LobbyView({
               key={t.id}
               type="button"
               onClick={() => setTab(t.id)}
-              className={`px-3.5 py-2  text-[12.5px] font-bold uppercase tracking-[0.4px] transition-colors cursor-pointer border ${
-                tab === t.id ? 'bg-ink/5 text-ink border-ink' : 'border-transparent text-ink/70 hover:text-ink'
+              className={`flex-1 min-h-[48px] px-3 border-0 text-[16px] font-black cursor-pointer transition-[font-stretch] duration-300 ${
+                tab === t.id ? 'bg-sun text-ink [font-stretch:125%]' : 'bg-ink text-white [font-stretch:80%] hover:[font-stretch:105%]'
               }`}
             >
               {t.label}
@@ -665,12 +669,12 @@ export function LobbyView({
               </p>
             </div>
 
-            <section className="space-y-5 max-w-[780px] border-t border-dotted border-ink pt-8">
+            <section className="space-y-5 max-w-[900px] border-t border-dotted border-ink pt-8">
               <div>
-                <h3 className="font-display text-[20px] text-ink leading-tight">Game Mode</h3>
+                <h3 className="font-display text-[clamp(30px,3.4vw,44px)] text-ink leading-none">Pick your poison</h3>
                 <p className="text-[13.5px] text-ink/70 mt-1">Only the host can change the game mode.</p>
               </div>
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 max-w-[560px]">
+              <div className="grid grid-cols-2 lg:grid-cols-3 gap-3">
                 {modes.map((m) => {
                   const selected = activeMode === m.id;
                   return (
@@ -679,13 +683,11 @@ export function LobbyView({
                       type="button"
                       disabled={!isHost && m.id !== 'custom'}
                       onClick={() => selectMode(m.id)}
-                      className={`flex flex-col justify-start text-left  border px-3.5 py-2.5 gap-1 transition-colors ${
-                        selected
-                          ? 'bg-hot border-ink text-ink'
-                          : 'bg-transparent border-ink text-ink'
-                      } ${!isHost && m.id !== 'custom' ? 'cursor-default' : selected ? 'cursor-pointer' : 'hover:border-ink cursor-pointer'}`}
+                      className={`flex flex-col justify-start text-left min-h-[108px] border-[5px] border-ink p-3 gap-1.5 text-ink transition-transform duration-200 ${
+                        selected ? 'bg-sun -rotate-1 shadow-[6px_6px_0_#0A0A0A]' : 'bg-white'
+                      } ${!isHost && m.id !== 'custom' ? 'cursor-default' : 'cursor-pointer hover:-translate-y-1 hover:rotate-1'}`}
                     >
-                      <div className="flex items-center gap-1.5 font-bold text-[13.5px] leading-tight text-ink">
+                      <div className="flex items-center gap-1.5 font-black text-[18px] leading-none text-ink">
                         {m.icon}
                         <span>{m.title}</span>
                       </div>
