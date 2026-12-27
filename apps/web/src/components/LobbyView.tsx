@@ -11,6 +11,7 @@ import {
   type SpecialRulesSettings,
 } from '@lisko/shared';
 import { Avatar } from './Avatar';
+import { ChatLine, GifButton } from './ChatExtras';
 import { DeckConfigurator } from './DeckConfigurator';
 import { LobbySpecialRules } from './LobbySpecialRules';
 import { LobbyTabsContent } from './LobbyTabsContent';
@@ -35,10 +36,11 @@ interface LobbyViewProps {
   onUpdateSettings: (next: RoomSettings) => void;
   onSetTeam: (team: 'A' | 'B', targetPlayerId?: string) => void;
   onStartGame: () => void;
-  onSendChat: (text: string) => void;
+  onSendChat: (text: string, gifId?: string) => void;
   onOpenRules: () => void;
   onOpenPreferences: () => void;
   onChangeNickname: () => void;
+  onTakeSeat?: () => void;
 }
 
 const QUICK_EMOJIS = ['😄', '🔥', '😂', '😱', '👏', '💀', '🦎', '🎉'] as const;
@@ -88,6 +90,7 @@ export function LobbyView({
   onOpenRules,
   onOpenPreferences,
   onChangeNickname,
+  onTakeSeat,
 }: LobbyViewProps) {
   const [tab, setTab] = useState<LobbyTab>('setup');
   const [menuOpen, setMenuOpen] = useState(false);
@@ -121,6 +124,8 @@ export function LobbyView({
       : game.eventLog.slice(-20).map((entry) => ({
           id: `log-${entry.id}`,
           isLog: true,
+          gifId: undefined,
+          spectator: undefined,
           senderName: '',
           text: entry.message,
           timestamp: entry.timestamp,
@@ -131,6 +136,8 @@ export function LobbyView({
       senderName: m.senderName,
       text: m.text,
       timestamp: m.timestamp,
+      gifId: m.gifId,
+      spectator: m.spectator,
     })),
   ].sort((a, b) => a.timestamp - b.timestamp);
 
@@ -296,6 +303,7 @@ export function LobbyView({
               <div className="absolute top-8 left-0 z-50 min-w-[248px] border border-white bg-[#151515] shadow-[10px_10px_0_rgba(255,255,255,0.1)]">
                 <button
                   type="button"
+                  hidden={game.isSpectator}
                   onClick={() => {
                     setMenuOpen(false);
                     onChangeNickname();
@@ -442,6 +450,33 @@ export function LobbyView({
             })}
           </div>
 
+          {(game.spectators?.length ?? 0) > 0 && (
+            <div className="flex flex-wrap items-center gap-1.5 text-[12px] text-[#c5c5c5]">
+              <span className="font-bold">Watching:</span>
+              {game.spectators!.map((s) => (
+                <span key={s.id} className="inline-flex items-center gap-1 rounded bg-white/10 px-1.5 py-0.5 text-white">
+                  {s.name}
+                  {isHost && (
+                    <button type="button" aria-label={`Remove spectator ${s.name}`} onClick={() => onKick(s.id)} className="text-rose-400 hover:text-rose-300 cursor-pointer">
+                      ×
+                    </button>
+                  )}
+                </span>
+              ))}
+            </div>
+          )}
+
+          {game.isSpectator && onTakeSeat && (
+            <button
+              type="button"
+              onClick={onTakeSeat}
+              disabled={game.players.length >= game.settings.maxPlayers}
+              className="w-full rounded-[4px] bg-[#00a800] hover:bg-[#00c400] px-4 py-2.5 text-[12px] font-bold uppercase text-white cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
+            >
+              {game.players.length >= game.settings.maxPlayers ? 'Room is full' : 'Take a seat'}
+            </button>
+          )}
+
           {/* Start Game + One-Click Invite Link */}
           <div className="flex flex-wrap items-center justify-between gap-2">
             {isHost ? (
@@ -527,9 +562,7 @@ export function LobbyView({
                     item.isLog ? (
                       <div key={item.id} className="text-[#a5a5a5]">{item.text}</div>
                     ) : (
-                      <div key={item.id} className="text-white">
-                        <strong className="text-[#00c400]">{item.senderName}:</strong> {item.text}
-                      </div>
+                      <ChatLine key={item.id} message={item} />
                     )
                   )
                 )}
@@ -554,7 +587,7 @@ export function LobbyView({
                 </div>
               )}
 
-              <form onSubmit={handleChatSubmit} className="flex items-center gap-2">
+              <form onSubmit={handleChatSubmit} className="relative flex items-center gap-2">
                 <button
                   type="button"
                   onClick={() => setEmojiOpen((v) => !v)}
@@ -563,6 +596,7 @@ export function LobbyView({
                 >
                   🙂
                 </button>
+                  <GifButton onPick={(gifId) => onSendChat('', gifId)} />
                 <input
                   value={chatInput}
                   onChange={(e) => setChatInput(e.target.value)}

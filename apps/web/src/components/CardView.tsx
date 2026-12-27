@@ -7,8 +7,16 @@ export const SUIT_STYLE: Record<Suit, { cardBg: string; cardText: string; cardBo
   yellow: { cardBg: 'bg-[#f3ce00]', cardText: 'text-[#1c1600]', cardBorder: 'border-[#ffe970]', badge: 'bg-[#f3ce00] text-black border-[#c9a800]', label: 'Yellow' },
 };
 
-/** Cards that have full-card artwork in apps/web/public/cards/<name>.png */
+/**
+ * Cards that have full-card artwork in apps/web/public/cards/<name>.webp.
+ * The PNG next to it is the source: export it as WebP, about 600px wide.
+ */
 const FULL_CARD_IMAGES = new Set<string>(['salamander']);
+
+/** Loads card artwork before it is first dealt, so it never pops in mid-trick. */
+export function preloadCardImages(): void {
+  for (const name of FULL_CARD_IMAGES) new Image().src = `/cards/${name}.webp`;
+}
 
 const SPECIAL_COLORS: Record<SpecialCardId, string> = {
   hedgehog: 'bg-[#f7bbbc] text-[#57141a] border-[#e29fa1]',
@@ -155,22 +163,24 @@ export function CardView({
   const meta = card.kind === 'special' && card.specialId ? SPECIAL_CARD_META[card.specialId] : null;
   const fullCardSrc =
     card.kind === 'special' && card.specialId && FULL_CARD_IMAGES.has(card.specialId)
-      ? `/cards/${card.specialId}.png`
+      ? `/cards/${card.specialId}.webp`
       : card.kind === 'dragon' && FULL_CARD_IMAGES.has('dragon')
-        ? '/cards/dragon.png'
+        ? '/cards/dragon.webp'
         : card.kind === 'snake' && FULL_CARD_IMAGES.has('snake')
-          ? '/cards/snake.png'
+          ? '/cards/snake.webp'
           : null;
   const label = describeCard(card);
   const notPlayable = interactive && isDimmed && !isLegal;
 
+  // Disabled buttons swallow pointer events, which would stop hover-to-read on cards in the pile.
+  const Tag = interactive ? 'button' : 'div';
+
   return (
-    <button
-      type="button"
-      onClick={onClick}
-      disabled={!interactive}
-      title={title ?? label}
+    <Tag
+      {...(interactive ? { type: 'button' as const, onClick } : { role: 'img' })}
+      {...(title ? { title } : {})}
       aria-label={label}
+      data-card={JSON.stringify({ ...card, id: 'zoom' })}
       className={[
         size,
         fullCardSrc ? 'p-0' : 'p-1.5 sm:p-2',
@@ -298,6 +308,6 @@ export function CardView({
           </div>
         </>
       )}
-    </button>
+    </Tag>
   );
 }

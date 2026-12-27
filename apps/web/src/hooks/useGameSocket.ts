@@ -6,6 +6,8 @@ export interface SavedSession {
   roomCode: string;
   sessionToken: string;
   displayName: string;
+  /** Watching only: there is no seat to come back to. */
+  spectator?: boolean;
 }
 
 export interface FloatingReaction {
@@ -75,8 +77,8 @@ export function useGameSocket({ session, onToast, onSessionInvalid, onChatMessag
       onToastRef.current('Opened in another tab.');
       socket.disconnect();
     });
-    socket.on('room:kicked', () => {
-      onToastRef.current('Removed from room by host.');
+    socket.on('room:kicked', (info?: { message?: string }) => {
+      onToastRef.current(info?.message ?? 'Removed from room by host.');
       resetRoomState();
       onSessionInvalidRef.current();
     });
@@ -109,7 +111,8 @@ export function useGameSocket({ session, onToast, onSessionInvalid, onChatMessag
       socket.disconnect();
       socketRef.current = null;
     };
-  }, [session?.roomCode, session?.sessionToken, resetRoomState]);
+    // Renaming only changes displayName, which must not reconnect the socket.
+  }, [session?.roomCode, session?.sessionToken, resetRoomState]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const emitWithAck = useCallback((event: string, payload: unknown) => {
     const socket = socketRef.current;
@@ -119,7 +122,21 @@ export function useGameSocket({ session, onToast, onSessionInvalid, onChatMessag
     });
   }, []);
 
+  /** Like emitWithAck, for events that answer with data. Resolves null when refused or offline. */
+  const request = useCallback(<T,>(event: string, payload: unknown): Promise<T | null> => {
+    const socket = socketRef.current;
+    if (!socket) return Promise.resolve(null);
+    return new Promise((resolve) => {
+      socket.timeout(8000).emit(event, payload, (err: Error | null, res?: T & { ok: boolean; message?: string }) => {
+        if (!err && res?.ok) return resolve(res);
+        onToastRef.current(res?.message ?? 'No answer from the server. Please try again.');
+        resolve(null);
+      });
+    });
+  }, []);
+
   return {
+    request,
     game,
     connected,
     chatMessages,

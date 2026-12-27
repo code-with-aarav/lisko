@@ -39,10 +39,24 @@ Defines verifiable Given/When/Then acceptance criteria (`AC-001`–`AC-018`) for
 | **AC-016** | `FR-003` | **Given** room has a passcode set, **When** attacker submits repeated wrong passcodes, **Then** rate limiter returns `429 RATE_LIMITED` without timing leak (constant-time hash compare). |
 | **AC-017** | `FR-023` | **Given** `MATCH_COMPLETE` state, **When** Host clicks *Rematch (Same Settings)*, **Then** a fresh match record initializes at Round 1 with all scores reset to `0`, preserving connected seats and room settings. |
 | **AC-018** | `FR-008`, `FR-025` | **Given** all players disconnect permanently and idle expiry elapses, **Then** room transitions to `EXPIRED` and temporary session/invite tokens stop granting access. |
+| **AC-019** | `FR-041` | **Given** a player leaves mid-match, **When** they choose *Rejoin Game*, re-enter the room code, or open the room link in the same browser, **Then** they return to the same seat, hand, and score without a name prompt. **Given** the room expired, the match ended, or they were kicked, **Then** no rejoin is offered. |
+| **AC-020** | `FR-042` | **Given** a lobby with 2+ players, **When** one leaves, **Then** their seat disappears for everyone, host passes on if needed, and they can join again with the room code. |
+| **AC-021** | `FR-043` | **Given** the default setting, **When** a player opens *Card history*, **Then** finished rounds are listed and the current round is not. |
+| **AC-022** | `FR-044` | **Given** a match in progress, **When** someone with the code chooses *Watch it*, **Then** they see the table with no cards from any hand and cannot act. |
+| **AC-023** | `FR-045` | **Given** a running round, **When** the host confirms *Kick*, **Then** the player is out for good, the round is dealt again, and earlier scores stay. |
+| **AC-024** | `FR-046` | **Given** a player left mid-match, **Then** a bot plays legal moves for them and stops when they return. |
+| **AC-025** | `FR-047` | **Given** a limit of 2, **When** a player has risked twice, **Then** a third risk is refused. |
+| **AC-026** | `FR-053`–`FR-057` | **Given** a running match, **Then** the stopwatch, card zoom, hand sort, quick phrases and keyboard play all work. |
+| **AC-027** | `FR-048` | **Given** two signed-in accounts finish a match, **Then** both appear on the leaderboard once; guests get `401`. |
+| **AC-028** | `FR-049` | **Given** *Stay signed in* is off, **Then** the sign-in cookie has no `Max-Age`. **Given** a forged Google `state` or wrong audience, **Then** sign-in fails. |
+| **AC-029** | `FR-050` | **Given** a Komodo wins 3 tricks, **Then** *+3 tricks* shows once; events from before joining are not replayed. |
+| **AC-030** | `FR-051` | **Given** the podium, **When** a player copies or shares, **Then** the recap lists ranks, scores, exact guesses and awards. |
+| **AC-031** | `FR-052` | **Given** no GIPHY key, **Then** the GIF button is hidden. **Given** a key, **Then** it never reaches the browser and chat accepts only a GIF id. |
+| **AC-032** | `FR-058` | **Given** a phone browser, **Then** the manifest and icons are served with the right types. |
 
 ## 3. Verification Status Note
 
-**All 18 acceptance criteria are currently `NOT VERIFIED` (Phase 0 — no application exists yet).**
+`AC-001`–`AC-018` are recorded as `NOT VERIFIED` (Phase 0). `AC-019` has automated coverage in `tests/e2e/match.spec.ts` and `apps/web/src/rejoin.test.ts`. `AC-020` is covered in `tests/e2e/match.spec.ts` and `apps/server/src/audit.test.ts`.
 
 ## 4. Dependencies
 
@@ -55,3 +69,4 @@ Defines verifiable Given/When/Then acceptance criteria (`AC-001`–`AC-018`) for
 | Version | Date | Author | Summary |
 |---|---|---|---|
 | 0.1.0 | 2026-12-25 | QA | Initial 18 MVP acceptance criteria. |
+| 0.2.0 | 2026-12-27 | QA | Added `AC-021`–`AC-032` (`DEC-019`). |

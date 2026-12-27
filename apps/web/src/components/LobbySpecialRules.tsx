@@ -1,4 +1,12 @@
-import type { RoomSettings, SpecialRulesSettings, TurnTimerSeconds } from '@lisko/shared';
+import {
+  MAX_RISK_IT_LIMIT,
+  normalizeTableOptions,
+  type HistoryAccess,
+  type RoomSettings,
+  type SpecialRulesSettings,
+  type TableOptions,
+  type TurnTimerSeconds,
+} from '@lisko/shared';
 
 function RuleCheckbox({
   checked,
@@ -69,6 +77,10 @@ export function LobbySpecialRules({
   onUpdateSettings,
   onUpdateRules,
 }: LobbySpecialRulesProps) {
+  const options = normalizeTableOptions(settings.tableOptions);
+  const updateOptions = (patch: Partial<TableOptions>) => onUpdateSettings({ ...settings, tableOptions: { ...options, ...patch } });
+  const riskLimit = rules.riskItLimit ?? 1;
+  const riskDisabled = !isHost || !rules.riskIt || rules.battleRoyale;
   const playerCountSafe = Math.max(1, playerCount);
   const bitterEndRounds = Math.floor(totalDeckSize / playerCountSafe);
 
@@ -122,6 +134,55 @@ export function LobbySpecialRules({
         </div>
       </div>
 
+      <div className="rounded-[5px] border border-white/15 bg-white/[0.03] px-4 py-4 flex flex-col gap-4">
+        <h4 className="text-[14px] font-bold uppercase text-white">Table options</h4>
+        <div className="flex flex-wrap items-center justify-between gap-3 pl-[25px]">
+          <div className={`flex flex-col gap-0.5 min-w-0 max-w-[400px] ${!isHost ? 'opacity-50' : ''}`}>
+            <div className="text-[14px] font-bold text-white leading-tight">Card history</div>
+            <div className="text-[12.5px] leading-snug text-[#b8b8b8]">
+              Which rounds players may look back at. &ldquo;All&rdquo; includes the round in play, so it allows card counting.
+            </div>
+          </div>
+          <div className="flex items-center gap-1.5 shrink-0">
+            {([['off', 'Off'], ['finished', 'Finished'], ['live', 'All']] as Array<[HistoryAccess, string]>).map(([id, label]) => (
+              <button
+                key={id}
+                type="button"
+                aria-pressed={options.history === id}
+                disabled={!isHost}
+                onClick={() => updateOptions({ history: id })}
+                className={`px-3 h-8 rounded-[4px] border text-[12px] font-bold ${
+                  options.history === id ? 'bg-[#00a800] border-[#00a800] text-white' : 'bg-transparent border-white/25 text-[#d4d4d4] hover:border-white/60'
+                } ${isHost ? 'cursor-pointer' : 'cursor-not-allowed opacity-50'}`}
+              >
+                {label}
+              </button>
+            ))}
+          </div>
+        </div>
+        <RuleCheckbox
+          checked={options.botTakeover}
+          disabled={!isHost}
+          label="Bots cover for players who leave"
+          description="A bot plays for anyone who leaves or loses connection, until they come back."
+          onToggle={() => updateOptions({ botTakeover: !options.botTakeover })}
+        />
+        <RuleCheckbox
+          checked={options.spectators}
+          disabled={!isHost}
+          label="Allow spectators"
+          description="People with the room code can watch and chat. They never see anyone's hand."
+          onToggle={() => updateOptions({ spectators: !options.spectators })}
+        />
+        <RuleCheckbox
+          checked={options.stopwatch}
+          disabled={!isHost}
+          label="Game stopwatch"
+          description="Shows how long the game has been running."
+          onToggle={() => updateOptions({ stopwatch: !options.stopwatch })}
+        />
+      </div>
+
       <div className="flex flex-col gap-4">
         <RuleCheckbox
           checked={rules.guessRestriction && !rules.secretGuessing}
@@ -170,9 +231,34 @@ export function LobbySpecialRules({
           checked={rules.riskIt}
           disabled={!isHost || rules.battleRoyale}
           label="Risk it!"
-          description="Once per game, win 2× (or lose 4×) base round points if you are right (or wrong)."
+          description="Win 2× (or lose 4×) base round points if you are right (or wrong)."
           onToggle={() => onUpdateRules({ riskIt: !rules.riskIt })}
         />
+
+        <div className={`flex flex-wrap items-center justify-between gap-3 pl-[50px] ${riskDisabled ? 'opacity-50' : ''}`}>
+          <span className="text-[13.5px] font-bold text-white">Risks per player, per game</span>
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              aria-label="Fewer risks"
+              disabled={riskDisabled || riskLimit <= 1}
+              onClick={() => onUpdateRules({ riskItLimit: riskLimit - 1 })}
+              className="w-8 h-8 rounded-[4px] border border-white/25 text-white font-bold cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
+            >
+              −
+            </button>
+            <span className="w-6 text-center text-[14px] font-bold tabular text-white" aria-label="Risks per player">{riskLimit}</span>
+            <button
+              type="button"
+              aria-label="More risks"
+              disabled={riskDisabled || riskLimit >= MAX_RISK_IT_LIMIT}
+              onClick={() => onUpdateRules({ riskItLimit: riskLimit + 1 })}
+              className="w-8 h-8 rounded-[4px] border border-white/25 text-white font-bold cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
+            >
+              +
+            </button>
+          </div>
+        </div>
 
         <RuleCheckbox
           checked={rules.secretRisking}

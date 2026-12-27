@@ -1,21 +1,26 @@
 import pg from 'pg';
 import { computeStandings } from '@lisko/game-engine';
-import { normalizeSpecialRules, type AvatarId, type GameState, type RoomChatMessage } from '@lisko/shared';
+import { normalizeSpecialRules, type AuthUser, type AvatarId, type GameState, type RoomChatMessage } from '@lisko/shared';
 import type { AuthRepo } from './auth.js';
+import type { ResultRow, StoredResult } from './leaderboard.js';
 
 export interface RoomSnapshotRecord {
   roomCode: string;
   state: GameState;
   sessions: Array<[string, string]>; // [tokenHash, playerId]
   avatars: Array<[string, AvatarId]>;
+  users?: Array<[string, string]>; // [playerId, userId]
   chatHistory: RoomChatMessage[];
   updatedAt: number;
 }
 
 export interface PersistenceStore {
+  /** True when nothing is persisted (no DATABASE_URL). */
+  inMemory?: boolean;
   init(): Promise<void>;
   ping(): Promise<boolean>;
-  saveCompletedMatch(state: GameState): Promise<void>;
+  saveCompletedMatch(state: GameState, meta: { matchId: string; results: ResultRow[] }): Promise<void>;
+  loadResults?(): Promise<StoredResult[]>;
   saveRoomSnapshot(snapshot: RoomSnapshotRecord): Promise<void>;
   deleteRoomSnapshot(roomCode: string): Promise<void>;
   loadRoomSnapshots(): Promise<RoomSnapshotRecord[]>;
@@ -73,7 +78,38 @@ const MIGRATIONS: Array<{ version: number; sql: string }> = [
       CREATE INDEX IF NOT EXISTS idx_auth_sessions_expires_at ON auth_sessions (expires_at);
     `,
   },
+  {
+    // RLS with no policy keeps the table unreachable through Supabase's public API, like the other tables.
+    version: 4,
+    sql: `
+      CREATE TABLE IF NOT EXISTS match_players (
+        match_id UUID NOT NULL REFERENCES matches(id) ON DELETE CASCADE,
+        user_id VARCHAR(32) NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+        rank INT NOT NULL,
+        won BOOLEAN NOT NULL,
+        score INT NOT NULL,
+        exact_guesses INT NOT NULL,
+        rounds INT NOT NULL,
+        PRIMARY KEY (match_id, user_id)
+      );
+      ALTER TABLE match_players ENABLE ROW LEVEL SECURITY;
+      ALTER TABLE users ADD COLUMN IF NOT EXISTS clan VARCHAR(16);
+      ALTER TABLE users ADD COLUMN IF NOT EXISTS google_sub VARCHAR(255) UNIQUE;
+      ALTER TABLE room_snapshots ADD COLUMN IF NOT EXISTS users_json JSONB NOT NULL DEFAULT '[]';
+    `,
+  },
 ];
+
+interface UserRow {
+  id: string;
+  username: string;
+  avatar_id: AvatarId;
+  clan: string | null;
+}
+
+function toAuthUser(row: UserRow | undefined): AuthUser | null {
+  return row ? { id: row.id, username: row.username, avatarId: row.avatar_id, clan: row.clan } : null;
+}
 
 export function buildMatchRecord(state: GameState) {
   const rules = normalizeSpecialRules(state.settings.specialRules, state.settings.mode);
@@ -118,12 +154,19 @@ export function buildMatchRecord(state: GameState) {
  */
 export function createPersistenceStore(databaseUrl: string | undefined): PersistenceStore {
   if (!databaseUrl) {
+    const saved: StoredResult[] = [];
     return {
+      inMemory: true,
       async init() {},
       async ping() {
         return true;
       },
-      async saveCompletedMatch() {},
+      async saveCompletedMatch(_state, { matchId, results }) {
+        saved.push(...results.map((r) => ({ ...r, matchId })));
+      },
+      async loadResults() {
+        return saved;
+      },
       async saveRoomSnapshot() {},
       async deleteRoomSnapshot() {},
       async loadRoomSnapshots() {
@@ -147,14 +190,19 @@ export function createPersistenceStore(databaseUrl: string | undefined): Persist
     ...(needsSsl ? { ssl: { rejectUnauthorized, ...(ca ? { ca } : {}) } } : {}),
   });
 
+  // An idle pooled connection dropped by the database emits 'error'; unhandled, it would crash the server.
+  pool.on('error', (err) => {
+    console.error(JSON.stringify({ event: 'db_pool_error', error: err.message }));
+  });
+
   const authRepo: AuthRepo = {
     async createUser(user) {
       const res = await pool.query(
-        `INSERT INTO users (id, username, username_lower, password_hash, avatar_id)
-         VALUES ($1, $2, $3, $4, $5)
-         ON CONFLICT (username_lower) DO NOTHING
+        `INSERT INTO users (id, username, username_lower, password_hash, avatar_id, google_sub)
+         VALUES ($1, $2, $3, $4, $5, $6)
+         ON CONFLICT DO NOTHING
          RETURNING id`,
-        [user.id, user.username, user.username.toLowerCase(), user.passwordHash, user.avatarId]
+        [user.id, user.username, user.username.toLowerCase(), user.passwordHash, user.avatarId, user.googleSub ?? null]
       );
       return (res.rowCount ?? 0) > 0;
     },
@@ -169,12 +217,29 @@ export function createPersistenceStore(databaseUrl: string | undefined): Persist
         : null;
     },
     async setUserAvatar(userId, avatarId) {
-      const res = await pool.query<{ id: string; username: string; avatar_id: AvatarId }>(
-        `UPDATE users SET avatar_id = $2 WHERE id = $1 RETURNING id, username, avatar_id`,
+      const res = await pool.query<UserRow>(
+        `UPDATE users SET avatar_id = $2 WHERE id = $1 RETURNING id, username, avatar_id, clan`,
         [userId, avatarId]
       );
-      const row = res.rows[0];
-      return row ? { id: row.id, username: row.username, avatarId: row.avatar_id } : null;
+      return toAuthUser(res.rows[0]);
+    },
+    async setUserClan(userId, clan) {
+      const res = await pool.query<UserRow>(
+        `UPDATE users SET clan = $2 WHERE id = $1 RETURNING id, username, avatar_id, clan`,
+        [userId, clan]
+      );
+      return toAuthUser(res.rows[0]);
+    },
+    async findUserByGoogleSub(sub) {
+      const res = await pool.query<UserRow>(
+        `SELECT id, username, avatar_id, clan FROM users WHERE google_sub = $1 LIMIT 1`,
+        [sub]
+      );
+      return toAuthUser(res.rows[0]);
+    },
+    async listUsers() {
+      const res = await pool.query<UserRow>(`SELECT id, username, avatar_id, clan FROM users`);
+      return res.rows.map((row) => toAuthUser(row)!);
     },
     async createSession(tokenHash, userId, expiresAtMs) {
       await pool.query(
@@ -184,16 +249,15 @@ export function createPersistenceStore(databaseUrl: string | undefined): Persist
       );
     },
     async findUserBySessionHash(tokenHash) {
-      const res = await pool.query<{ id: string; username: string; avatar_id: AvatarId }>(
-        `SELECT u.id, u.username, u.avatar_id
+      const res = await pool.query<UserRow>(
+        `SELECT u.id, u.username, u.avatar_id, u.clan
          FROM auth_sessions s
          JOIN users u ON u.id = s.user_id
          WHERE s.token_hash = $1 AND s.expires_at > now()
          LIMIT 1`,
         [tokenHash]
       );
-      const row = res.rows[0];
-      return row ? { id: row.id, username: row.username, avatarId: row.avatar_id } : null;
+      return toAuthUser(res.rows[0]);
     },
     async deleteSession(tokenHash) {
       await pool.query(`DELETE FROM auth_sessions WHERE token_hash = $1`, [tokenHash]);
@@ -224,15 +288,25 @@ export function createPersistenceStore(databaseUrl: string | undefined): Persist
       const applied = new Set(appliedRes.rows.map((r) => r.version));
       for (const m of MIGRATIONS) {
         if (applied.has(m.version)) continue;
-        await pool.query(m.sql);
-        await pool.query(`INSERT INTO schema_migrations (version) VALUES ($1) ON CONFLICT DO NOTHING`, [m.version]);
+        // One multi-statement query runs as a single transaction, so a migration is never half applied.
+        await pool.query(`${m.sql}\nINSERT INTO schema_migrations (version) VALUES (${m.version}) ON CONFLICT DO NOTHING;`);
       }
     },
-    async saveCompletedMatch(state: GameState) {
+    async saveCompletedMatch(state, { matchId, results }) {
       const rec = buildMatchRecord(state);
+      // One statement, so a match and its leaderboard rows are saved together or not at all.
       await pool.query(
-        `INSERT INTO matches (room_code, mode, settings_json, standings_json, team_scores_json, winning_team, sudden_death)
-         VALUES ($1, $2, $3, $4, $5, $6, $7)`,
+        `WITH m AS (
+           INSERT INTO matches (room_code, mode, settings_json, standings_json, team_scores_json, winning_team, sudden_death, id)
+           VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
+           ON CONFLICT (id) DO NOTHING
+           RETURNING id
+         )
+         INSERT INTO match_players (match_id, user_id, rank, won, score, exact_guesses, rounds)
+         SELECT m.id, r."userId", r.rank, r.won, r.score, r.exact, r.rounds
+         FROM m, jsonb_to_recordset($9::jsonb)
+           AS r("userId" text, rank int, won boolean, score int, exact int, rounds int)
+         WHERE EXISTS (SELECT 1 FROM users u WHERE u.id = r."userId")`,
         [
           state.roomCode,
           state.settings.mode,
@@ -241,19 +315,29 @@ export function createPersistenceStore(databaseUrl: string | undefined): Persist
           rec.teamScores ? JSON.stringify(rec.teamScores) : null,
           rec.winningTeam,
           rec.suddenDeath,
+          matchId,
+          JSON.stringify(results),
         ]
       );
     },
+    async loadResults() {
+      const res = await pool.query<StoredResult>(
+        `SELECT match_id AS "matchId", user_id AS "userId", rank, won, score, exact_guesses AS exact, rounds FROM match_players`
+      );
+      return res.rows;
+    },
     async saveRoomSnapshot(snapshot: RoomSnapshotRecord) {
       await pool.query(
-        `INSERT INTO room_snapshots (room_code, state_json, sessions_json, avatars_json, chat_json, updated_at)
-         VALUES ($1, $2, $3, $4, $5, to_timestamp($6 / 1000.0))
+        `INSERT INTO room_snapshots (room_code, state_json, sessions_json, avatars_json, chat_json, updated_at, users_json)
+         VALUES ($1, $2, $3, $4, $5, to_timestamp($6 / 1000.0), $7)
          ON CONFLICT (room_code) DO UPDATE SET
            state_json = EXCLUDED.state_json,
            sessions_json = EXCLUDED.sessions_json,
            avatars_json = EXCLUDED.avatars_json,
            chat_json = EXCLUDED.chat_json,
-           updated_at = EXCLUDED.updated_at`,
+           updated_at = EXCLUDED.updated_at,
+           users_json = EXCLUDED.users_json
+         WHERE room_snapshots.updated_at <= EXCLUDED.updated_at`,
         [
           snapshot.roomCode,
           JSON.stringify(snapshot.state),
@@ -261,6 +345,7 @@ export function createPersistenceStore(databaseUrl: string | undefined): Persist
           JSON.stringify(snapshot.avatars),
           JSON.stringify(snapshot.chatHistory),
           snapshot.updatedAt,
+          JSON.stringify(snapshot.users ?? []),
         ]
       );
     },
@@ -275,12 +360,14 @@ export function createPersistenceStore(databaseUrl: string | undefined): Persist
         avatars_json: Array<[string, AvatarId]>;
         chat_json: RoomChatMessage[];
         updated_at: Date;
-      }>(`SELECT room_code, state_json, sessions_json, avatars_json, chat_json, updated_at FROM room_snapshots`);
+        users_json: Array<[string, string]>;
+      }>(`SELECT room_code, state_json, sessions_json, avatars_json, chat_json, updated_at, users_json FROM room_snapshots`);
       return res.rows.map((r) => ({
         roomCode: r.room_code,
         state: r.state_json,
         sessions: Array.isArray(r.sessions_json) ? r.sessions_json : [],
         avatars: Array.isArray(r.avatars_json) ? r.avatars_json : [],
+        users: Array.isArray(r.users_json) ? r.users_json : [],
         chatHistory: Array.isArray(r.chat_json) ? r.chat_json : [],
         updatedAt: r.updated_at ? new Date(r.updated_at).getTime() : Date.now(),
       }));

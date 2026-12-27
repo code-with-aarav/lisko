@@ -10,30 +10,35 @@ interface RoundScoringModalProps {
 }
 
 export function RoundScoringModal({ game, standings, me, isHost, onNextRound }: RoundScoringModalProps) {
-  const myLastRound = me?.roundScores[me.roundScores.length - 1] ?? null;
+  // Eliminated Battle Royale players have no entry for the current round.
+  const roundOf = (p: SanitizedPlayer | null) => p?.roundScores.find((r) => r.roundNumber === game.roundNumber) ?? null;
+  const myLastRound = roundOf(me);
+  const sittingOut = !myLastRound;
   const myHitLastRound = Boolean(myLastRound && myLastRound.delta > 0);
   const pointsEnabled = game.settings.specialRules?.pointsForChallenges ?? true;
 
   return (
-    <div
-      className={`fixed inset-0 z-50 flex items-center justify-center p-4 ${
-        myHitLastRound ? 'bg-[#00a800]/90' : 'bg-[#f20601]/90'
-      }`}
-    >
-      <div className="w-full max-w-md rounded-[8px] border border-white/25 bg-black/65 backdrop-blur-sm p-5 space-y-4 shadow-2xl">
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/75">
+      <div className="w-full max-w-md max-h-[92vh] overflow-y-auto rounded-[8px] border border-white/25 bg-[#151515] p-5 space-y-4 shadow-2xl">
         <div className="space-y-1 text-center">
           <h2 className="font-display text-xl text-white uppercase">
-            Round {game.roundNumber} {myHitLastRound ? 'Nailed!' : 'Missed!'}
+            Round {game.roundNumber} {sittingOut ? 'Results' : myHitLastRound ? 'Nailed!' : 'Missed!'}
           </h2>
           <p className="text-xs text-white/85 tabular">
-            You guessed {myLastRound?.bid ?? 0} and won {myLastRound?.tricksWon ?? 0} (
-            {myLastRound ? (myLastRound.delta >= 0 ? `+${myLastRound.delta}` : myLastRound.delta) : 0} pts)
+            {sittingOut ? (
+              me ? 'You are eliminated and watching.' : 'You are watching this game.'
+            ) : (
+              <>
+                You guessed {myLastRound?.bid ?? 0} and won {myLastRound?.tricksWon ?? 0} (
+                {myLastRound ? (myLastRound.delta >= 0 ? `+${myLastRound.delta}` : myLastRound.delta) : 0} pts)
+              </>
+            )}
           </p>
         </div>
 
         <div className="space-y-2 text-sm tabular">
           {standings.map((p) => {
-            const last = p.roundScores[p.roundScores.length - 1];
+            const last = roundOf(p);
             const hit = last && last.delta > 0;
             return (
               <div key={p.id} className="flex items-center justify-between rounded-[6px] border border-white/15 bg-black/45 px-3 py-2">
@@ -42,7 +47,7 @@ export function RoundScoringModal({ game, standings, me, isHost, onNextRound }: 
                   <div className="min-w-0">
                     <div className="font-bold text-white truncate">{p.name}</div>
                     <div className="text-[11px] text-white/70">
-                      Won {last?.tricksWon ?? 0} / Guess {last?.bid ?? 0}
+                      {last ? `Won ${last.tricksWon} / Guess ${last.bid}` : 'Eliminated'}
                     </div>
                   </div>
                 </div>

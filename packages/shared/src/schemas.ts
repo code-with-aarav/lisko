@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { FIXED_DRAGON_COUNT, FIXED_SNAKE_COUNT, SPECIAL_CARD_IDS, SPECIAL_CARD_META } from './cards.js';
+import { FIXED_DRAGON_COUNT, FIXED_SNAKE_COUNT, MAX_RISK_IT_LIMIT, SPECIAL_CARD_IDS, SPECIAL_CARD_META } from './cards.js';
 import { AVATAR_IDS } from './types.js';
 
 export const AvatarIdSchema = z.enum(AVATAR_IDS);
@@ -23,11 +23,22 @@ export const PasswordSchema = z
 export const RegisterBodySchema = z.object({
   username: UsernameSchema,
   password: PasswordSchema,
+  remember: z.boolean().optional(),
 });
 
 export const LoginBodySchema = z.object({
   username: z.string().trim().min(1, 'Username is required').max(20),
   password: z.string().min(1, 'Password is required').max(128),
+  /** false: the cookie ends with the browser session. */
+  remember: z.boolean().optional(),
+});
+
+export const UpdateClanBodySchema = z.object({
+  clan: z
+    .string()
+    .trim()
+    .regex(/^[A-Za-z0-9 ]{2,16}$/, 'Clan names are 2–16 letters, numbers or spaces')
+    .nullable(),
 });
 
 export const UpdateAvatarBodySchema = z.object({
@@ -71,9 +82,17 @@ export const SpecialRulesSettingsSchema = z.object({
   secretGuessing: z.boolean(),
   riskIt: z.boolean(),
   secretRisking: z.boolean(),
+  riskItLimit: z.number().int().min(1).max(MAX_RISK_IT_LIMIT).optional(),
   teams: z.boolean(),
   twister: z.boolean(),
   untilTheBitterEnd: z.boolean(),
+});
+
+export const TableOptionsSchema = z.object({
+  history: z.enum(['off', 'finished', 'live']),
+  spectators: z.boolean(),
+  botTakeover: z.boolean(),
+  stopwatch: z.boolean(),
 });
 
 export const RoomSettingsSchema = z.object({
@@ -83,6 +102,7 @@ export const RoomSettingsSchema = z.object({
   deck: DeckSettingsSchema,
   specialRules: SpecialRulesSettingsSchema.optional(),
   turnTimerSeconds: z.union([z.literal(0), z.literal(30), z.literal(45), z.literal(60)]).optional(),
+  tableOptions: TableOptionsSchema.optional(),
 });
 
 export const CreateRoomBodySchema = z.object({
@@ -94,6 +114,10 @@ export const JoinRoomBodySchema = z.object({
   displayName: DisplayNameSchema,
   sessionToken: z.string().min(16).max(128).optional(),
   avatarId: AvatarIdSchema.optional(),
+});
+
+export const SpectateBodySchema = z.object({
+  displayName: DisplayNameSchema,
 });
 
 export const SetAvatarPayloadSchema = z.object({
@@ -150,13 +174,17 @@ export const RoomOnlyPayloadSchema = z.object({
   roomCode: RoomCodeSchema,
 });
 
+export const REACTION_EMOJIS = ['🔥', '😂', '😱', '👏', '💀', '🦎'] as const;
+export const QUICK_PHRASES = ['Calculated.', 'No way!', 'RIP', 'Hold my Dragon', 'Nice one!', 'Oops…'] as const;
+
 export const ReactionPayloadSchema = z.object({
   roomCode: RoomCodeSchema,
-  emoji: z.enum(['🔥', '😂', '😱', '👏', '💀', '🦎']),
+  emoji: z.enum([...REACTION_EMOJIS, ...QUICK_PHRASES]),
   cardId: z.string().optional(),
 });
 
 export const ChatMessagePayloadSchema = z.object({
   roomCode: RoomCodeSchema,
-  text: z.string().trim().min(1, 'Message cannot be empty').max(300, 'Message too long'),
-});
+  text: z.string().trim().max(300, 'Message too long'),
+  gifId: z.string().regex(/^[A-Za-z0-9]{1,40}$/, 'Invalid GIF').optional(),
+}).refine((m) => m.text.length > 0 || m.gifId !== undefined, { message: 'Message cannot be empty' });

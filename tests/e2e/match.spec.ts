@@ -31,6 +31,15 @@ test('2-player smoke flow: create, join by 6-letter code, start, bid, play trick
   await expect(guest.getByRole('heading', { name: 'Private Room' })).toBeVisible();
   await expect(host.getByText('Bob', { exact: true })).toBeVisible();
 
+  // AC-020: leaving the lobby frees the seat, and the player can join again
+  await guest.getByRole('button', { name: 'Room Menu' }).click();
+  await guest.getByRole('button', { name: 'Leave room', exact: true }).click();
+  await guest.getByRole('alertdialog').getByRole('button', { name: 'Leave Room' }).click();
+  await expect(host.getByText('Bob', { exact: true })).toBeHidden();
+  await expect(guest.getByText(/Your seat in room/)).toBeHidden();
+  await guest.goto(`/room/${roomCode}`); // name is remembered, so there is no prompt
+  await expect(host.getByText('Bob', { exact: true })).toBeVisible();
+
   // Host starts game
   await host.getByRole('button', { name: 'START GAME' }).click();
   await expect(host.getByText('Your turn — guess exact tricks')).toBeVisible();
@@ -55,20 +64,38 @@ test('2-player smoke flow: create, join by 6-letter code, start, bid, play trick
   await guest.reload();
   await expect(guest.getByText(/Waiting for host to start Round 2/i)).toBeVisible({ timeout: 10000 });
 
-  // Start Round 2, then have guest explicitly leave mid-game and rejoin the exact same seat
+  // AC-019: guest leaves mid-match and reclaims the same seat from the home page
+  const hand = guest.locator('section:has-text("Your Hand") button:not(:has-text("Special cards"))');
+  const leave = async () => {
+    await guest.getByRole('button', { name: 'Room Menu' }).click();
+    await guest.getByRole('button', { name: 'Leave room', exact: true }).click();
+    await guest.getByRole('alertdialog').getByRole('button', { name: 'Leave Room' }).click();
+  };
   await host.getByRole('button', { name: 'Start Round 2' }).click();
-  await expect(guest.getByText(/Round 2\s*\/\s*10/i)).toBeVisible({ timeout: 5000 });
+  await expect(guest.getByRole('button', { name: 'Start Round 2' })).toBeHidden();
+  await expect(hand).toHaveCount(2);
+  const handBefore = await hand.allInnerTexts();
+  await leave();
+  await expect(guest.getByText(/Your seat in room/)).toBeVisible();
+  await guest.getByRole('button', { name: 'Rejoin Game' }).click();
+  await expect(hand).toHaveCount(2);
+  expect(await hand.allInnerTexts()).toEqual(handBefore);
 
-  await guest.getByRole('button', { name: 'Room Menu' }).click();
-  await guest.getByRole('button', { name: 'Leave room' }).click();
-  await guest.getByRole('alertdialog').getByRole('button', { name: 'Leave Room' }).click();
-  await expect(guest.getByRole('button', { name: /PLAY LISKO/i })).toBeVisible();
-
+  // ...and by entering the room code again, with no name prompt
+  await leave();
   await guest.getByRole('button', { name: /PLAY LISKO/i }).click();
   await guest.getByRole('button', { name: /Join Room/i }).click();
   await guest.getByLabel('6-letter room code').fill(roomCode);
   await guest.getByRole('button', { name: /Join Room/i }).click();
-  await expect(guest.getByText(/Round 2\s*\/\s*10/i)).toBeVisible({ timeout: 10000 });
+  await expect(hand).toHaveCount(2);
+  expect(await hand.allInnerTexts()).toEqual(handBefore);
+  await expect(host.getByTitle('Disconnected')).toHaveCount(0);
+
+  // ...and by opening the room link
+  await leave();
+  await guest.goto(`/room/${roomCode}`);
+  await expect(hand).toHaveCount(2);
+  expect(await hand.allInnerTexts()).toEqual(handBefore);
 
   // Creating a brand-new room as host skips the name prompt once a name was already entered
   await host.getByRole('button', { name: 'Room Menu' }).click();

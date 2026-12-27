@@ -26,6 +26,9 @@ export interface RoomChatMessage {
   id: string;
   senderName: string;
   text: string;
+  /** GIPHY id; the client builds the image URL so no arbitrary URL is ever rendered. */
+  gifId?: string;
+  spectator?: boolean;
   timestamp: number;
 }
 
@@ -36,9 +39,25 @@ export interface SpecialRulesSettings {
   secretGuessing: boolean;
   riskIt: boolean;
   secretRisking: boolean;
+  riskItLimit?: number; // 1..10, default 1
   teams: boolean;
   twister: boolean;
   untilTheBitterEnd: boolean;
+}
+
+/** Who may look back at played cards: nobody, finished rounds only, or the current round too. */
+export type HistoryAccess = 'off' | 'finished' | 'live';
+
+/** Host-controlled table features (DEC-019). None of them change rules or scoring. */
+export interface TableOptions {
+  history: HistoryAccess;
+  spectators: boolean;
+  botTakeover: boolean;
+  stopwatch: boolean;
+}
+
+export function normalizeTableOptions(input?: Partial<TableOptions>): TableOptions {
+  return { history: 'finished', spectators: true, botTakeover: true, stopwatch: true, ...(input ?? {}) };
 }
 
 export interface RoomSettings {
@@ -48,6 +67,7 @@ export interface RoomSettings {
   deck: DeckSettings;
   specialRules?: SpecialRulesSettings;
   turnTimerSeconds?: TurnTimerSeconds;
+  tableOptions?: TableOptions;
 }
 
 export type GamePhase =
@@ -125,6 +145,28 @@ export interface RoundScoreRecord {
   tricksWon: number;
   delta: number;
   cumulative: number;
+  risked?: boolean;
+}
+
+/** One play, kept compact because history is stored with every room snapshot. */
+export interface HistoryPlay {
+  playerId: string;
+  /** 'red:12' | 'dragon' | 'snake' | a SpecialCardId */
+  card: string;
+  destroyed?: boolean;
+  won?: boolean;
+}
+
+export interface HistoryTrick {
+  plays: HistoryPlay[];
+  winnerId: string | null;
+  tricksAwarded: number;
+}
+
+export interface HistoryRound {
+  roundNumber: number;
+  trumpColor: Suit | null;
+  tricks: HistoryTrick[];
 }
 
 export interface PlayerState {
@@ -142,11 +184,27 @@ export interface PlayerState {
   eliminated?: boolean;
   team?: TeamId;
   riskUsed?: boolean;
+  risksUsed?: number;
   riskingThisRound?: boolean;
+  specialsPlayed?: number;
   exactStreak?: number;
   completedChallenges?: ChallengeId[];
   challengePoints?: number;
 }
+
+/** Table moments the client celebrates with animation and sound. */
+export type TableFx =
+  | 'dragon'
+  | 'salamander'
+  | 'komodo'
+  | 'ambush'
+  | 'hedgehog'
+  | 'egg'
+  | 'golden_egg'
+  | 'blizzard'
+  | 't_rex'
+  | 'armadillo'
+  | 'special';
 
 export interface MatchEventLogEntry {
   id: string;
@@ -163,6 +221,9 @@ export interface MatchEventLogEntry {
     | 'SYSTEM';
   message: string;
   timestamp: number;
+  fx?: TableFx;
+  /** Komodo: tricks awarded. */
+  fxCount?: number;
 }
 
 export interface DeferredEffectItem {
@@ -195,6 +256,9 @@ export interface GameState {
   lastChallengeAwards?: ChallengeAward[];
   eventLog: MatchEventLogEntry[];
   nextIdCounter: number;
+  history?: HistoryRound[];
+  startedAt?: number;
+  endedAt?: number;
 }
 
 export const AVATAR_IDS = [
@@ -229,7 +293,12 @@ export interface SanitizedPlayer {
   eliminated?: boolean;
   team?: TeamId;
   riskUsed?: boolean;
+  risksUsed?: number;
   riskingThisRound?: boolean;
+  /** Sent only once the match is over: mid-round it could reveal a card hidden by Anaconda. */
+  specialsPlayed?: number;
+  /** The seat's player is away and a bot is acting for them. */
+  botControlled?: boolean;
   exactStreak?: number;
   completedChallenges?: ChallengeId[];
   challengePoints?: number;
@@ -281,6 +350,11 @@ export interface SanitizedGameState {
   standings?: StandingEntry[];
   lastChallengeAwards: ChallengeAward[];
   eventLog: MatchEventLogEntry[];
+  lastTrick?: HistoryTrick | null;
+  startedAt?: number;
+  endedAt?: number;
+  spectators?: Array<{ id: string; name: string }>;
+  isSpectator?: boolean;
 }
 
 export interface StandingEntry {
@@ -309,12 +383,59 @@ export interface RoomPreviewResponse {
   maxPlayers: number;
   locked: boolean;
   phase: GamePhase;
+  spectators?: boolean;
 }
 
 export interface AuthUser {
   id: string;
   username: string;
   avatarId?: AvatarId;
+  clan?: string | null;
+}
+
+export interface LeaderboardEntry {
+  userId: string;
+  username: string;
+  avatarId?: AvatarId;
+  clan?: string | null;
+  games: number;
+  wins: number;
+  totalScore: number;
+  bestScore: number;
+  exactPct: number;
+}
+
+export interface ClanEntry {
+  clan: string;
+  members: number;
+  games: number;
+  wins: number;
+  totalScore: number;
+}
+
+export interface RivalEntry {
+  userId: string;
+  username: string;
+  avatarId?: AvatarId;
+  games: number;
+  ahead: number;
+  behind: number;
+}
+
+export interface LeaderboardResponse {
+  players: LeaderboardEntry[];
+  clans: ClanEntry[];
+  rivals: RivalEntry[];
+}
+
+export interface GifResult {
+  id: string;
+  title: string;
+}
+
+export interface ClientConfig {
+  googleSignIn: boolean;
+  gifs: boolean;
 }
 
 export type ErrorCode =

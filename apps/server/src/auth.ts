@@ -1,3 +1,4 @@
+import { randomInt } from 'node:crypto';
 import type { AuthUser, AvatarId } from '@lisko/shared';
 import { generateToken, hashPasscode, sha256, verifyPasscode } from './crypto.js';
 
@@ -8,12 +9,24 @@ export interface UserRecord {
   username: string;
   passwordHash: string;
   avatarId: AvatarId;
+  clan?: string | null;
+  googleSub?: string;
+}
+
+/** Google accounts have no password; this never matches the `salt:hash` format, so password login fails. */
+const NO_PASSWORD = 'google';
+
+function toAuthUser(user: UserRecord): AuthUser {
+  return { id: user.id, username: user.username, avatarId: user.avatarId, clan: user.clan ?? null };
 }
 
 export interface AuthRepo {
   createUser(user: UserRecord): Promise<boolean>; // false if username already exists
   findUserByUsernameLower(usernameLower: string): Promise<UserRecord | null>;
   setUserAvatar(userId: string, avatarId: AvatarId): Promise<AuthUser | null>;
+  setUserClan(userId: string, clan: string | null): Promise<AuthUser | null>;
+  findUserByGoogleSub(sub: string): Promise<AuthUser | null>;
+  listUsers(): Promise<AuthUser[]>;
   createSession(tokenHash: string, userId: string, expiresAtMs: number): Promise<void>;
   findUserBySessionHash(tokenHash: string): Promise<AuthUser | null>;
   deleteSession(tokenHash: string): Promise<void>;
@@ -38,6 +51,7 @@ export class AuthService {
       createUser: async (user) => {
         const key = user.username.toLowerCase();
         if (this.idByLower.has(key)) return false;
+        if (user.googleSub && [...this.usersById.values()].some((u) => u.googleSub === user.googleSub)) return false;
         this.usersById.set(user.id, user);
         this.idByLower.set(key, user.id);
         return true;
@@ -50,8 +64,19 @@ export class AuthService {
         const user = this.usersById.get(userId);
         if (!user) return null;
         user.avatarId = avatarId;
-        return { id: user.id, username: user.username, avatarId: user.avatarId };
+        return toAuthUser(user);
       },
+      setUserClan: async (userId, clan) => {
+        const user = this.usersById.get(userId);
+        if (!user) return null;
+        user.clan = clan;
+        return toAuthUser(user);
+      },
+      findUserByGoogleSub: async (sub) => {
+        const user = [...this.usersById.values()].find((u) => u.googleSub === sub);
+        return user ? toAuthUser(user) : null;
+      },
+      listUsers: async () => [...this.usersById.values()].map(toAuthUser),
       createSession: async (tokenHash, userId, expiresAtMs) => {
         this.sessions.set(tokenHash, { userId, expiresAt: expiresAtMs });
       },
@@ -63,7 +88,7 @@ export class AuthService {
           return null;
         }
         const user = this.usersById.get(entry.userId);
-        return user ? { id: user.id, username: user.username, avatarId: user.avatarId } : null;
+        return user ? toAuthUser(user) : null;
       },
       deleteSession: async (tokenHash) => {
         this.sessions.delete(tokenHash);
@@ -103,7 +128,7 @@ export class AuthService {
     return {
       ok: true as const,
       token,
-      user: { id: user.id, username: user.username, avatarId: user.avatarId } satisfies AuthUser,
+      user: toAuthUser(user),
     };
   }
 
@@ -117,8 +142,39 @@ export class AuthService {
     return {
       ok: true as const,
       token,
-      user: { id: user.id, username: user.username, avatarId: user.avatarId } satisfies AuthUser,
+      user: toAuthUser(user),
     };
+  }
+
+  /** Signs in with a verified Google account id, creating the player on first use. Only the id is stored. */
+  async loginWithGoogle(sub: string, name: string): Promise<{ token: string; user: AuthUser } | null> {
+    let user = await this.repo.findUserByGoogleSub(sub);
+    const base = name.normalize('NFKD').replace(/[^A-Za-z0-9]/g, '').slice(0, 14) || 'Player';
+    for (let attempt = 0; !user && attempt < 5; attempt++) {
+      const username = attempt === 0 && base.length >= 2 ? base : `${base}${randomInt(1000, 1_000_000)}`;
+      const record: UserRecord = {
+        id: `u-${generateToken(6)}`,
+        username,
+        passwordHash: NO_PASSWORD,
+        avatarId: 'chameleon',
+        googleSub: sub,
+      };
+      // A failed insert is a taken name, or the same person signing in twice at once.
+      user = (await this.repo.createUser(record)) ? toAuthUser(record) : await this.repo.findUserByGoogleSub(sub);
+    }
+    if (!user) return null;
+    const token = generateToken(24);
+    await this.repo.createSession(sha256(token), user.id, Date.now() + this.sessionTtlMs);
+    return { token, user };
+  }
+
+  async updateClan(token: string | undefined, clan: string | null): Promise<AuthUser | null> {
+    const current = await this.getUserFromToken(token);
+    return current ? this.repo.setUserClan(current.id, clan) : null;
+  }
+
+  listUsers(): Promise<AuthUser[]> {
+    return this.repo.listUsers();
   }
 
   async getUserFromToken(token: string | undefined): Promise<AuthUser | null> {

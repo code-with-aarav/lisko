@@ -3,8 +3,10 @@ import {
   AVATAR_IDS,
   SPECIAL_CARD_IDS,
   SPECIAL_CARD_META,
+  normalizeTableOptions,
   type AuthUser,
   type AvatarId,
+  type HistoryRound,
   type RoomCreateResponse,
   type RoomJoinResponse,
   type RoomPreviewResponse,
@@ -17,11 +19,13 @@ import { CardView } from './components/CardView';
 import { GameTableView } from './components/GameTableView';
 import { HomeSections } from './components/HomeSections';
 import { JoinCodeScreen } from './components/JoinCodeScreen';
+import { LeaderboardModal } from './components/LeaderboardModal';
 import { LobbyView } from './components/LobbyView';
 import { NamePromptModal } from './components/NamePromptModal';
 import { PreferencesModal } from './components/PreferencesModal';
 import { Sidebar, type SidebarAction } from './components/Sidebar';
 import { useGameSocket, type SavedSession } from './hooks/useGameSocket';
+import { isRejoinSeatGone, readRejoinSeat, saveRejoinSeat } from './rejoin';
 import { playTone } from './sfx';
 
 const NAME_ADJECTIVES = ['Sneaky', 'Speedy', 'Lucky', 'Bold', 'Chill', 'Wild', 'Clever', 'Swift', 'Sunny', 'Funky'];
@@ -116,7 +120,7 @@ function saveSession(s: SavedSession | null): void {
   try {
     if (s) {
       localStorage.setItem(SESSION_KEY, JSON.stringify(s));
-      rememberSeat(s);
+      if (!s.spectator) rememberSeat(s);
       saveDisplayName(s.displayName);
     } else {
       localStorage.removeItem(SESSION_KEY);
@@ -131,7 +135,18 @@ function parseUrlRoomCode(): string | null {
 
 export function App() {
   const initialRoomCode = useMemo(() => parseUrlRoomCode(), []);
-  const [session, setSession] = useState<SavedSession | null>(() => readSavedSession());
+  const [session, setSession] = useState<SavedSession | null>(() => {
+    const saved = readSavedSession();
+    if (!saved || !initialRoomCode || saved.roomCode === initialRoomCode) return saved;
+    // Opened an invite to another room: follow the link and keep the old seat for rejoining.
+    if (!saved.spectator) {
+      rememberSeat(saved);
+      if (readRejoinSeat()?.roomCode !== initialRoomCode) saveRejoinSeat(saved);
+    }
+    saveSession(null);
+    return null;
+  });
+  const [rejoinSeat, setRejoinSeat] = useState<SavedSession | null>(() => readRejoinSeat());
   const [activeRoomsCount, setActiveRoomsCount] = useState(0);
   const [toast, setToast] = useState<string | null>(null);
 
@@ -149,7 +164,7 @@ export function App() {
   const [joinCodeOpen, setJoinCodeOpen] = useState(false);
   const [authPage, setAuthPage] = useState<null | 'register' | 'login'>(null);
   const [authUser, setAuthUser] = useState<AuthUser | null>(null);
-  const [infoModal, setInfoModal] = useState<null | 'learn' | 'cards' | 'preferences'>(null);
+  const [infoModal, setInfoModal] = useState<null | 'learn' | 'cards' | 'preferences' | 'leaderboard'>(null);
   const [rulesDrawerOpen, setRulesDrawerOpen] = useState(false);
 
   const [muted, setMuted] = useState(() => localStorage.getItem(MUTED_KEY) === '1');
@@ -163,6 +178,7 @@ export function App() {
   const [confirmLeaveOpen, setConfirmLeaveOpen] = useState(false);
 
   const lastTurnRef = useRef<string | null>(null);
+  const lastResultRef = useRef<string | null>(null);
   const toastTimer = useRef<number | null>(null);
   const copiedNoticeTimer = useRef<number | null>(null);
 
@@ -178,6 +194,11 @@ export function App() {
     copiedNoticeTimer.current = window.setTimeout(() => setCopiedNotice(null), 4000);
   }, []);
 
+  const updateRejoinSeat = useCallback((seat: SavedSession | null) => {
+    saveRejoinSeat(seat);
+    setRejoinSeat(seat);
+  }, []);
+
   const clearSession = useCallback(() => {
     saveSession(null);
     setSession(null);
@@ -186,17 +207,21 @@ export function App() {
     setInfoModal(null);
   }, []);
 
-  const invalidateSession = useCallback(() => {
-    if (session?.roomCode) forgetSeat(session.roomCode);
+  // Kicked, or the server no longer knows this seat: there is nothing to rejoin.
+  const handleSessionInvalid = useCallback(() => {
+    if (session) forgetSeat(session.roomCode);
+    if (rejoinSeat?.roomCode === session?.roomCode) updateRejoinSeat(null);
     clearSession();
-  }, [session?.roomCode, clearSession]);
+    // Otherwise a reload would follow the room link and join again on its own.
+    window.history.replaceState({}, '', '/');
+  }, [rejoinSeat, session, updateRejoinSeat, clearSession]);
 
   const handleChatSound = useCallback(() => playTone('chat', muted), [muted]);
 
-  const { game, connected, chatMessages, floatingReactions, clockOffsetMs, emitWithAck, resetRoomState } = useGameSocket({
+  const { game, connected, chatMessages, floatingReactions, clockOffsetMs, emitWithAck, request, resetRoomState } = useGameSocket({
     session,
     onToast: showToast,
-    onSessionInvalid: invalidateSession,
+    onSessionInvalid: handleSessionInvalid,
     onChatMessage: handleChatSound,
   });
 
@@ -278,7 +303,34 @@ export function App() {
       .catch(() => {});
   }, [game]);
 
-  const tryRejoinSavedSeat = useCallback(async (code: string): Promise<'rejoined' | 'none' | 'error'> => {
+  const rejoinRoom = (seat: SavedSession) => {
+    setPlayModalOpen(false);
+    setJoinCodeOpen(false);
+    setNamePromptAction(null);
+    setAuthPage(null);
+    setError(null);
+    setDisplayName(seat.displayName);
+    saveSession(seat);
+    setSession(seat);
+    window.history.replaceState({}, '', `/room/${seat.roomCode}`);
+  };
+
+  // Hide the rejoin banner once the room has expired or its match is over.
+  useEffect(() => {
+    if (!rejoinSeat || session) return;
+    let cancelled = false;
+    fetch(`/api/v1/rooms/${encodeURIComponent(rejoinSeat.roomCode)}/preview`)
+      .then(isRejoinSeatGone)
+      .then((gone) => {
+        if (gone && !cancelled) updateRejoinSeat(null);
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, [rejoinSeat, session, updateRejoinSeat]);
+
+  const tryRejoinSavedSeat = useCallback(async (code: string): Promise<'rejoined' | 'none'> => {
     const savedSeat = getSavedSeat(code);
     if (!savedSeat) return 'none';
     const res = await fetch(`/api/v1/rooms/${encodeURIComponent(code)}/join`, {
@@ -292,6 +344,8 @@ export function App() {
     });
     const data = await readApiJson<RoomJoinResponse & { message?: string }>(res);
     if (!res.ok) {
+      // Outages and rate limits say nothing about the seat, so keep it.
+      if (res.status === 429 || res.status >= 500) throw new Error(data.message ?? 'Could not rejoin. Please try again.');
       forgetSeat(code);
       if (res.status === 404) throw new Error(data.message ?? 'Room not found or expired.');
       return 'none';
@@ -346,6 +400,55 @@ export function App() {
     setNamePromptAction(null);
     window.history.replaceState({}, '', `/room/${data.roomCode}`);
   }, [avatarId, session?.roomCode, session?.sessionToken]);
+
+  const watchRoom = async () => {
+    const code = joinCode.trim().toUpperCase();
+    const name = (authUser?.username || readSavedDisplayName() || displayName).trim() || makeRandomPlayerName();
+    setBusy(true);
+    setError(null);
+    try {
+      const res = await fetch(`/api/v1/rooms/${encodeURIComponent(code)}/spectate`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ displayName: name }),
+      });
+      const data = await readApiJson<RoomJoinResponse & { message?: string }>(res);
+      if (!res.ok) throw new Error(data.message ?? 'Could not watch this room.');
+      const next: SavedSession = { roomCode: data.roomCode, sessionToken: data.sessionToken, displayName: name, spectator: true };
+      saveSession(next);
+      setSession(next);
+      setPlayModalOpen(false);
+      setJoinCodeOpen(false);
+      window.history.replaceState({}, '', `/room/${data.roomCode}`);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Could not watch this room.');
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const takeSeat = async () => {
+    if (!session) return;
+    const watching = session;
+    try {
+      await performJoinRoom(watching.roomCode, watching.displayName);
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : 'Could not take a seat.');
+    }
+  };
+
+  const loadHistory = useCallback(
+    () => request<{ rounds: HistoryRound[] }>('game:history', {}).then((r) => r?.rounds ?? null),
+    [request]
+  );
+
+  // Back from Google: say how it went and tidy the address.
+  useEffect(() => {
+    const result = new URLSearchParams(window.location.search).get('signin');
+    if (!result) return;
+    showToast(result === 'ok' ? 'Signed in with Google.' : 'Google sign-in did not work. Please try again.');
+    window.history.replaceState({}, '', window.location.pathname);
+  }, [showToast]);
 
   // Pre-validate /room/ABCDEF URL links before asking for a player name.
   useEffect(() => {
@@ -404,21 +507,31 @@ export function App() {
   useEffect(() => {
     if (!game) return;
     setPlayModalOpen(false);
+    // Once per result: later updates in the same phase (a kick, muting) must not replay it.
+    const resultKey = `${game.startedAt}:${game.roundNumber}:${game.phase}`;
+    const newResult = lastResultRef.current !== resultKey;
+    lastResultRef.current = resultKey;
     if (game.phase === 'TRICK_RESOLUTION' && game.lastTrickResult) {
-      playTone(game.lastTrickResult.voided ? 'void' : 'win', muted);
+      if (newResult) playTone(game.lastTrickResult.voided ? 'void' : 'win', muted);
     } else if (game.phase === 'ROUND_SCORING') {
-      const myP = game.players.find((p) => p.id === game.myId);
-      const last = myP?.roundScores[myP.roundScores.length - 1];
-      if (last && last.delta > 0) triggerConfetti();
+      const mine = game.players.find((p) => p.id === game.myId)?.roundScores.find((r) => r.roundNumber === game.roundNumber);
+      if (newResult && mine) {
+        playTone(mine.delta > 0 ? 'exact' : 'miss', muted);
+        if (mine.delta > 0) triggerConfetti();
+      }
     } else if (game.phase === 'GAME_OVER') {
-      const topScore = Math.max(...game.players.map((p) => p.score));
-      const myP = game.players.find((p) => p.id === game.myId);
-      if (myP && myP.score === topScore) triggerConfetti();
+      const mine = game.standings?.find((s) => s.playerId === game.myId);
+      const team = game.players.find((p) => p.id === game.myId)?.team;
+      const won = game.winningTeam ? game.winningTeam === team : mine?.rank === 1;
+      if (newResult && mine) {
+        playTone(won ? 'victory' : 'defeat', muted);
+        if (won) triggerConfetti();
+      }
     } else if (game.turnPlayerId === game.myId && lastTurnRef.current !== game.myId && (game.phase === 'CALLING' || game.phase === 'PLAYING_TRICK')) {
       playTone('turn', muted);
     }
     lastTurnRef.current = game.turnPlayerId;
-  }, [game?.phase, game?.turnPlayerId, game?.stateVersion, muted, triggerConfetti]);
+  }, [game?.phase, game?.turnPlayerId, game?.stateVersion, muted, triggerConfetti]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const handleCreateRoom = async () => {
     setError(null);
@@ -501,7 +614,14 @@ export function App() {
     }
   };
 
+  // In a lobby with other players, leaving gives the seat up; otherwise it stays reserved.
+  const leavingFreesSeat = connected && !session?.spectator && game?.phase === 'LOBBY' && game.players.length > 1;
   const leaveRoom = () => {
+    setConfirmLeaveOpen(false);
+    // Mid-match this keeps the seat, and tells the server a bot may take over right away.
+    if (connected && game) emitWithAck('room:leave', { roomCode: game.roomCode });
+    if (game && leavingFreesSeat) forgetSeat(game.roomCode);
+    if (!session?.spectator) updateRejoinSeat(leavingFreesSeat || game?.phase === 'GAME_OVER' ? null : session);
     resetRoomState();
     clearSession();
     window.history.replaceState({}, '', '/');
@@ -530,6 +650,16 @@ export function App() {
     } catch {
       showCopiedNotice('ROOM LINK COPIED', url);
     }
+  };
+
+  const clearBrowserData = async () => {
+    try {
+      await fetch('/api/v1/auth/logout', { method: 'POST', credentials: 'same-origin' });
+    } catch {}
+    try {
+      for (const key of Object.keys(localStorage)) if (key.startsWith('lisko_')) localStorage.removeItem(key);
+    } catch {}
+    window.location.assign('/');
   };
 
   const handleLogout = async () => {
@@ -601,6 +731,15 @@ export function App() {
           <p className="text-[13.5px] text-[#c5c5c5] leading-snug">
             Are you sure you want to leave room <strong className="font-mono text-white tracking-wider">{game?.roomCode ?? session?.roomCode}</strong>?
           </p>
+          {game?.phase !== 'GAME_OVER' && !session?.spectator && (
+            <p className="text-[12.5px] text-[#9e9e9e] leading-snug">
+              {leavingFreesSeat
+                ? 'Your seat opens up for someone else. You can join again with the room code.'
+                : `Your seat is kept. You can rejoin from the home page on this device.${
+                    game && game.phase !== 'LOBBY' && normalizeTableOptions(game.settings.tableOptions).botTakeover ? ' A bot plays for you until then.' : ''
+                  }`}
+            </p>
+          )}
         </div>
         <div className="flex items-center gap-2.5 pt-1">
           <button type="button" onClick={() => setConfirmLeaveOpen(false)} className="flex-1 rounded-[4px] border border-white/25 hover:border-white text-[#d4d4d4] hover:text-white py-2.5 text-[12.5px] font-bold uppercase cursor-pointer">
@@ -683,6 +822,18 @@ export function App() {
         onToggleColorblind={() => setColorblindMode((v) => !v)}
         onToggleConfetti={() => setConfettiEnabled((v) => !v)}
         onSelectAvatar={handleSelectAvatar}
+        onClearData={session ? undefined : clearBrowserData}
+        onClose={() => setInfoModal(null)}
+      />
+    ) : infoModal === 'leaderboard' ? (
+      <LeaderboardModal
+        user={authUser}
+        onUserChange={setAuthUser}
+        onSignIn={() => {
+          setInfoModal(null);
+          setPlayModalOpen(false);
+          setAuthPage('login');
+        }}
         onClose={() => setInfoModal(null)}
       />
     ) : infoModal ? (
@@ -850,6 +1001,31 @@ export function App() {
                   <span className="underline underline-offset-[3px]">private</span> online card game where your goal is to win piles exactly as many times as you predict.
                 </p>
 
+                {rejoinSeat && (
+                  <div className="mb-5 max-w-[440px] rounded-[5px] border border-[#00a800] bg-[#00a800]/10 p-4 flex flex-wrap items-center justify-between gap-3">
+                    <p className="text-[14px] text-white">
+                      Your seat in room <strong className="font-mono tracking-wider">{rejoinSeat.roomCode}</strong> is still open.
+                    </p>
+                    <div className="flex items-center gap-2">
+                      <button
+                        type="button"
+                        onClick={() => rejoinRoom(rejoinSeat)}
+                        className="rounded-[4px] bg-[#00a800] hover:bg-[#00c400] text-white px-4 py-2.5 text-[13px] font-bold uppercase cursor-pointer"
+                      >
+                        Rejoin Game
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => updateRejoinSeat(null)}
+                        aria-label="Dismiss rejoin"
+                        className="px-2 py-2 text-[#b5b5b5] hover:text-white cursor-pointer bg-transparent border-0"
+                      >
+                        ×
+                      </button>
+                    </div>
+                  </div>
+                )}
+
                 <div className="flex flex-wrap gap-3.5 mb-5">
                   <button
                     type="button"
@@ -979,6 +1155,7 @@ export function App() {
                         <li>Keep a unique username</li>
                         <li>Save your selected animal avatar</li>
                         <li>Auto-fill your player name when joining rooms</li>
+                        <li>Appear on the leaderboard, with rivals and clans</li>
                       </ul>
                       <button
                         type="button"
@@ -1016,6 +1193,7 @@ export function App() {
                 setError(null);
                 setPlayModalOpen(true);
               }}
+              onWatch={watchRoom}
               onOpenPreferences={() => setInfoModal('preferences')}
               onGoHome={() => {
                 setJoinCodeOpen(false);
@@ -1076,7 +1254,8 @@ export function App() {
             emitWithAck('room:set_team', { roomCode: game.roomCode, team, ...(targetPlayerId ? { targetPlayerId } : {}) })
           }
           onStartGame={() => emitWithAck('game:start', { roomCode: game.roomCode })}
-          onSendChat={(text) => emitWithAck('room:chat', { roomCode: game.roomCode, text })}
+          onSendChat={(text, gifId) => emitWithAck('room:chat', { roomCode: game.roomCode, text, ...(gifId ? { gifId } : {}) })}
+          onTakeSeat={takeSeat}
           onOpenRules={() => setInfoModal('learn')}
           onOpenPreferences={() => setInfoModal('preferences')}
           onChangeNickname={() => {
@@ -1130,6 +1309,7 @@ export function App() {
         rulesDrawerOpen={rulesDrawerOpen}
         onSetRulesDrawerOpen={setRulesDrawerOpen}
         onEmit={emitWithAck}
+        onLoadHistory={loadHistory}
         onToast={showToast}
         onLeave={() => setConfirmLeaveOpen(true)}
         onOpenPreferences={() => setInfoModal('preferences')}

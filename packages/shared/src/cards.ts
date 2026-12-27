@@ -265,6 +265,8 @@ export const CHALLENGE_META: Record<ChallengeId, { name: string; points: number;
   },
 };
 
+export const MAX_RISK_IT_LIMIT = 10;
+
 export interface NormalizedSpecialRules {
   guessRestriction: boolean;
   pointsForChallenges: boolean;
@@ -272,6 +274,8 @@ export interface NormalizedSpecialRules {
   secretGuessing: boolean;
   riskIt: boolean;
   secretRisking: boolean;
+  /** Times each player may Risk it! per game (host setting, DEC-019). */
+  riskItLimit: number;
   teams: boolean;
   twister: boolean;
   untilTheBitterEnd: boolean;
@@ -285,6 +289,7 @@ export function createDefaultSpecialRules(mode: 'classic' | 'beginner' = 'classi
     secretGuessing: false,
     riskIt: false,
     secretRisking: false,
+    riskItLimit: 1,
     teams: false,
     twister: false,
     untilTheBitterEnd: false,
@@ -310,6 +315,7 @@ export function normalizeSpecialRules(
   if (!r.riskIt) {
     r.secretRisking = false;
   }
+  r.riskItLimit = Math.min(MAX_RISK_IT_LIMIT, Math.max(1, Math.floor(r.riskItLimit) || 1));
   if (r.secretGuessing) {
     r.guessRestriction = false;
   }

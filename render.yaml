@@ -15,3 +15,13 @@ services:
       # Supabase CA certificate (PEM)
       - key: DATABASE_CA_CERT
         sync: false
+      # Optional: Google sign-in needs all three; PUBLIC_URL is the public site address
+      - key: PUBLIC_URL
+        sync: false
+      - key: GOOGLE_CLIENT_ID
+        sync: false
+      - key: GOOGLE_CLIENT_SECRET
+        sync: false
+      # Optional: GIFs in chat
+      - key: GIPHY_API_KEY
+        sync: false

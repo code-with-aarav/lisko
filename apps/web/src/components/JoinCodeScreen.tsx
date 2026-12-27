@@ -9,6 +9,7 @@ interface JoinCodeScreenProps {
   onChange: (next: string) => void;
   onSubmit: (e: React.FormEvent) => void;
   onCancel: () => void;
+  onWatch: () => void;
   onOpenPreferences: () => void;
   onGoHome: () => void;
 }
@@ -25,6 +26,7 @@ export function JoinCodeScreen({
   onChange,
   onSubmit,
   onCancel,
+  onWatch,
   onOpenPreferences,
   onGoHome,
 }: JoinCodeScreenProps) {
@@ -227,6 +229,17 @@ export function JoinCodeScreen({
             {busy ? 'Checking…' : 'Join Room'}
           </button>
         </div>
+
+        {preview?.spectators && !preview.locked && preview.phase !== 'GAME_OVER' && (
+          <button
+            type="button"
+            onClick={onWatch}
+            disabled={busy}
+            className="text-[12px] font-bold text-white underline underline-offset-4 hover:text-[#8ef27b] cursor-pointer bg-transparent border-0 disabled:opacity-50"
+          >
+            {preview.phase === 'LOBBY' ? 'Watch instead' : 'This game has started. Watch it'}
+          </button>
+        )}
 
         {/* Bottom Hint Divider */}
         <div className="flex items-center gap-3 w-full max-w-[364px] pt-2.5 text-[9.5px] text-[#9e9e9e]">

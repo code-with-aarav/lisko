@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import type { AuthUser } from '@lisko/shared';
 import { readApiJson } from '../api';
+import { useClientConfig } from '../hooks/useClientConfig';
 
 interface AuthViewProps {
   mode: 'register' | 'login';
@@ -12,7 +13,9 @@ interface AuthViewProps {
 export function AuthViews({ mode, onSwitchMode, onSuccess, onClose }: AuthViewProps) {
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
+  const [remember, setRemember] = useState(true);
   const [busy, setBusy] = useState(false);
+  const { googleSignIn } = useClientConfig();
   const [error, setError] = useState<string | null>(null);
 
   const validRegister = /^[A-Za-z0-9]{2,20}$/.test(username.trim()) && password.length >= 8;
@@ -36,7 +39,7 @@ export function AuthViews({ mode, onSwitchMode, onSuccess, onClose }: AuthViewPr
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         credentials: 'same-origin',
-        body: JSON.stringify({ username: username.trim(), password }),
+        body: JSON.stringify({ username: username.trim(), password, remember }),
       });
       const data = await readApiJson<{ user?: AuthUser; message?: string }>(res);
       if (!res.ok || !data.user) {
@@ -49,6 +52,21 @@ export function AuthViews({ mode, onSwitchMode, onSuccess, onClose }: AuthViewPr
       setBusy(false);
     }
   };
+
+  const rememberBox = (
+    <label className="flex items-center gap-2.5 text-[13.5px] text-white cursor-pointer">
+      <input type="checkbox" checked={remember} onChange={(e) => setRemember(e.target.checked)} className="w-4 h-4 accent-[#00a800]" />
+      Stay signed in on this browser for 30 days
+    </label>
+  );
+  const googleButton = googleSignIn && (
+    <a
+      href="/api/v1/auth/google"
+      className="inline-flex items-center gap-2 rounded-[4px] bg-white hover:bg-white/90 text-black px-4 py-2.5 text-[13px] font-bold"
+    >
+      Continue with Google
+    </a>
+  );
 
   return (
     <main className="relative min-h-screen flex items-start justify-center px-6 sm:px-14 pt-20 pb-16">
@@ -118,6 +136,8 @@ export function AuthViews({ mode, onSwitchMode, onSuccess, onClose }: AuthViewPr
                 />
               </div>
 
+              {rememberBox}
+
               {error && (
                 <div className="rounded-[4px] border border-rose-500/60 bg-rose-500/15 px-3 py-2 text-xs text-rose-200">
                   {error}
@@ -136,6 +156,8 @@ export function AuthViews({ mode, onSwitchMode, onSuccess, onClose }: AuthViewPr
                 {busy ? 'CREATING…' : 'CREATE ACCOUNT →'}
               </button>
             </form>
+
+            {googleButton}
 
             <p className="text-[13.5px] leading-[1.6] text-[#c7c7c7]">
               Because there is <strong className="text-white">no email</strong>, it is highly recommended that you store your password with the help of your browser after you register.
@@ -197,6 +219,8 @@ export function AuthViews({ mode, onSwitchMode, onSuccess, onClose }: AuthViewPr
                 />
               </div>
 
+              {rememberBox}
+
               {error && (
                 <div className="rounded-[4px] border border-rose-500/60 bg-rose-500/15 px-3 py-2 text-xs text-rose-200">
                   {error}
@@ -215,6 +239,8 @@ export function AuthViews({ mode, onSwitchMode, onSuccess, onClose }: AuthViewPr
                 {busy ? 'LOGGING IN…' : 'LOGIN →'}
               </button>
             </form>
+
+            {googleButton}
 
             <p className="text-[14px] text-white">
               No account?{' '}

@@ -21,6 +21,11 @@ export function getForbiddenBid(state: GameState, playerId: string): number | nu
   return forbidden >= 0 && forbidden <= targetTotal ? forbidden : null;
 }
 
+/** Rooms saved before the per-game limit existed only have the boolean `riskUsed`. */
+export function getRisksUsed(player: Pick<PlayerState, 'risksUsed' | 'riskUsed'>): number {
+  return player.risksUsed ?? (player.riskUsed ? 1 : 0);
+}
+
 export function isSquirrelActiveOnPile(state: GameState): boolean {
   return state.pile.some(
     (entry) => !entry.destroyed && !entry.hiddenByAnaconda && isSquirrel(entry.card)
@@ -64,7 +69,10 @@ export function computeRoundDelta(bid: number, tricksWon: number, riskIt = false
   return -10 * diff * (riskIt ? 4 : 1);
 }
 
-/** Shared rank on equal final score (DEC-004); display order sorts by exactBids desc, then name. */
+/**
+ * Shared rank on equal final score (DEC-004); display order sorts by exactBids desc, then name.
+ * Battle Royale: the last player standing always ranks above eliminated players.
+ */
 export function computeStandings(players: readonly PlayerState[]): StandingEntry[] {
   const rows = players.map((p) => ({
     playerId: p.id,
@@ -73,9 +81,12 @@ export function computeStandings(players: readonly PlayerState[]): StandingEntry
     exactBids: p.roundScores.filter((r) => r.bid === r.tricksWon).length,
     rank: 1,
   }));
-  rows.sort((a, b) => b.score - a.score || b.exactBids - a.exactBids || a.name.localeCompare(b.name));
+  const out = new Set(players.filter((p) => p.eliminated).map((p) => p.id));
+  const isOut = (row: StandingEntry) => Number(out.has(row.playerId));
+  rows.sort((a, b) => isOut(a) - isOut(b) || b.score - a.score || b.exactBids - a.exactBids || a.name.localeCompare(b.name));
   for (let i = 1; i < rows.length; i++) {
-    rows[i]!.rank = rows[i]!.score === rows[i - 1]!.score ? rows[i - 1]!.rank : i + 1;
+    const tied = rows[i]!.score === rows[i - 1]!.score && isOut(rows[i]!) === isOut(rows[i - 1]!);
+    rows[i]!.rank = tied ? rows[i - 1]!.rank : i + 1;
   }
   return rows;
 }

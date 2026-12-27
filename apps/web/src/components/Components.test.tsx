@@ -1,16 +1,22 @@
-import { describe, expect, it, vi } from 'vitest';
-import { fireEvent, render, screen } from '@testing-library/react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { act, fireEvent, render, screen } from '@testing-library/react';
 import {
   createDefaultDeckSettings,
   createDefaultSpecialRules,
+  type Card,
   type RoomSettings,
   type SanitizedGameState,
 } from '@lisko/shared';
-import { GameTableView } from './GameTableView';
+import { recapText } from '../podiumShare';
+import { CardZoomLayer } from './CardZoomLayer';
+import { CardView } from './CardView';
+import { GameTableView, sortHand } from './GameTableView';
 import { DeckConfigurator } from './DeckConfigurator';
 import { LobbyView } from './LobbyView';
 import { PodiumModal } from './PodiumModal';
 import { PreferencesModal } from './PreferencesModal';
+import { RoundScoringModal } from './RoundScoringModal';
+import { formatDuration } from './Stopwatch';
 
 function makeGame(overrides?: Partial<SanitizedGameState>): SanitizedGameState {
   const settings: RoomSettings = {
@@ -305,5 +311,133 @@ describe('Phase 5 Web Component Tests', () => {
         specials: expect.objectContaining({ egg: { enabled: false, count: 0 } }),
       })
     );
+  });
+});
+
+describe('Table features (FR-050 to FR-058)', () => {
+  beforeEach(() => void vi.useFakeTimers());
+  afterEach(() => {
+    vi.useRealTimers();
+    localStorage.clear();
+  });
+
+  const num = (color: 'red' | 'blue' | 'yellow' | 'green', value: number): Card => ({ id: `${color}-${value}`, kind: 'number', color, value });
+  const dragon: Card = { id: 'd', kind: 'dragon' };
+  const egg: Card = { id: 'e', kind: 'special', specialId: 'egg' };
+
+  function table(game: SanitizedGameState, extra: { onLoadHistory?: () => Promise<[]> } = {}) {
+    const onEmit = vi.fn();
+    const onToast = vi.fn();
+    const ui = (g: SanitizedGameState) => (
+      <GameTableView
+        game={g}
+        connected
+        muted
+        colorblindMode={false}
+        clockOffsetMs={0}
+        chatMessages={[]}
+        floatingReactions={[]}
+        rulesDrawerOpen={false}
+        onSetRulesDrawerOpen={() => {}}
+        onEmit={onEmit}
+        onToast={onToast}
+        onLeave={() => {}}
+        {...extra}
+      />
+    );
+    const view = render(ui(game));
+    return { onEmit, onToast, update: (g: SanitizedGameState) => view.rerender(ui(g)) };
+  }
+  const withHand = (count: number, over: Partial<SanitizedGameState>) => {
+    const g = makeGame({ roundNumber: count, ...over });
+    g.players[0]!.handCount = count;
+    return g;
+  };
+
+  it('sorts the hand by color, trump first, or specials first', () => {
+    const hand = [egg, num('green', 2), num('red', 9), dragon, num('red', 1)];
+    const ids = (cards: Card[]) => cards.map((c) => c.id);
+    expect(ids(sortHand(hand, 'trump', 'green'))[0]).toBe('green-2');
+    expect(ids(sortHand(hand, 'specials')).slice(0, 2)).toEqual(['d', 'e']);
+    const byColor = ids(sortHand(hand));
+    expect(byColor.indexOf('red-1')).toBe(byColor.indexOf('red-9') - 1);
+  });
+
+  it('number keys guess, wait for a second digit only when 10 is possible, and respect the forbidden guess', () => {
+    const { onEmit, onToast } = table(withHand(10, { phase: 'CALLING', forbiddenBid: 3 }));
+    fireEvent.keyDown(document.body, { key: '1' });
+    expect(onEmit).not.toHaveBeenCalled();
+    fireEvent.keyDown(document.body, { key: '0' });
+    expect(onEmit).toHaveBeenLastCalledWith('game:bid', expect.objectContaining({ bid: 10 }));
+    fireEvent.keyDown(document.body, { key: '1' });
+    act(() => void vi.advanceTimersByTime(800));
+    expect(onEmit).toHaveBeenLastCalledWith('game:bid', expect.objectContaining({ bid: 1 }));
+    fireEvent.keyDown(document.body, { key: '3' });
+    expect(onEmit).toHaveBeenCalledTimes(2);
+    expect(onToast).toHaveBeenCalled();
+    fireEvent.keyDown(screen.getByPlaceholderText(/Type a message/), { key: '5' });
+    expect(onEmit).toHaveBeenCalledTimes(2);
+  });
+
+  it('arrow keys move over playable cards and Enter plays one', () => {
+    const { onEmit } = table(
+      withHand(3, { phase: 'PLAYING_TRICK', myHand: [num('red', 1), num('blue', 4), num('red', 8)], legalCardIds: ['red-1', 'red-8'] })
+    );
+    fireEvent.keyDown(document.body, { key: 'Enter' });
+    expect(onEmit).not.toHaveBeenCalled();
+    for (const key of ['ArrowRight', 'ArrowRight', 'Enter']) fireEvent.keyDown(document.body, { key });
+    expect(onEmit).toHaveBeenCalledWith('game:play', expect.objectContaining({ cardId: 'red-8' }));
+  });
+
+  it('shows a moment only for new special events, with the Komodo count', () => {
+    const base = withHand(1, { phase: 'TRICK_RESOLUTION' });
+    const entry = (n: number, fx: 'komodo' | 'blizzard', fxCount?: number) => ({ id: `ev-${n}`, timestamp: 1, type: 'SPECIAL' as const, message: 'x', fx, fxCount });
+    const { update } = table({ ...base, eventLog: [entry(1, 'blizzard')] });
+    expect(screen.queryByText('Blizzard!')).toBeNull();
+    update({ ...base, stateVersion: 2, eventLog: [entry(1, 'blizzard'), entry(2, 'komodo', 3)] });
+    expect(screen.getByText('+3 tricks')).toBeTruthy();
+    act(() => void vi.advanceTimersByTime(1200));
+    expect(screen.queryByText('+3 tricks')).toBeNull();
+  });
+
+  it('asks before kicking, and hides card history when the host turned it off', () => {
+    const game = withHand(1, { phase: 'CALLING' });
+    const { onEmit, update } = table(game, { onLoadHistory: async () => [] });
+    fireEvent.click(screen.getByRole('button', { name: 'Kick Bob' }));
+    expect(onEmit).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole('button', { name: 'Kick' }));
+    expect(onEmit).toHaveBeenCalledWith('room:kick', { roomCode: 'ABCDEF', targetPlayerId: 'p2' });
+
+    fireEvent.click(screen.getByRole('button', { name: 'Room Menu' }));
+    expect(screen.getByRole('button', { name: 'Card history' })).toBeTruthy();
+    update({ ...game, settings: { ...game.settings, tableOptions: { history: 'off', spectators: true, botTakeover: true, stopwatch: true } } });
+    expect(screen.queryByRole('button', { name: 'Card history' })).toBeNull();
+  });
+
+  it('hovering a card shows it large with its effect', () => {
+    render(<><CardView card={egg} /><CardZoomLayer /></>);
+    fireEvent(screen.getByRole('img', { name: /^Egg/ }), new MouseEvent('pointerover', { bubbles: true }));
+    act(() => void vi.advanceTimersByTime(400));
+    expect(screen.getByRole('tooltip').textContent).toMatch(/Egg:/);
+    fireEvent.scroll(document);
+    expect(screen.queryByRole('tooltip')).toBeNull();
+  });
+
+  it('round results no longer cover the table in green or red', () => {
+    const game = withHand(1, { phase: 'ROUND_SCORING' });
+    game.players[0]!.roundScores = [{ roundNumber: 1, bid: 0, tricksWon: 0, delta: 20, cumulative: 20 }];
+    const { container } = render(<RoundScoringModal game={game} standings={[]} me={game.players[0]!} isHost onNextRound={() => {}} />);
+    expect((container.firstChild as HTMLElement).className).not.toMatch(/00a800|f20601/);
+  });
+
+  it('writes a shareable recap', () => {
+    const text = recapText({
+      heading: 'Alice won',
+      rows: [{ rank: 1, name: 'Alice', score: 90, exactBids: 7 }, { rank: 4, name: 'Dan', score: -5, exactBids: 1 }],
+      rounds: 10,
+      duration: formatDuration(3_725_000),
+      awards: [{ id: 'risk_taker', title: 'Risk Taker', names: ['Alice', 'Dan'], detail: '2 risks' }],
+    });
+    expect(text).toBe('🦎 Lisko — Alice won\n🥇 Alice: 90 pts (7/10 exact)\n#4 Dan: -5 pts (1/10 exact)\n\n🏅 Risk Taker: Alice & Dan (2 risks)\n\n⏱ 1:02:05');
   });
 });

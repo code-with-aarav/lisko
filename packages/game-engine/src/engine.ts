@@ -13,12 +13,14 @@ import {
   type ChallengeId,
   type ErrorCode,
   type GameState,
+  type HistoryTrick,
   type MatchEventLogEntry,
   type PlayedCard,
   type PlayerState,
   type PromptCardOption,
   type RoomSettings,
   type Suit,
+  type TableFx,
   type TeamId,
 } from '@lisko/shared';
 import { buildDeck, pickRandomTrump } from './deck.js';
@@ -26,10 +28,11 @@ import {
   applyHedgehogPass,
   isHedgehog,
   isSafeFromHedgehog,
+  isSalamander,
   resolveTrick,
 } from './resolver.js';
 import { shuffleWithRng, type Rng } from './rng.js';
-import { computeRoundDelta, getForbiddenBid, getLegalCardIds } from './rules.js';
+import { computeRoundDelta, getForbiddenBid, getLegalCardIds, getRisksUsed } from './rules.js';
 
 export type EngineResult =
   | { ok: true; state: GameState }
@@ -37,6 +40,8 @@ export type EngineResult =
 
 const PROMPT_TIMEOUT_MS = 30_000;
 const MAX_CHAIN_DEPTH = 5;
+/** Oldest rounds are dropped past this, so a long Bitter End match cannot bloat room snapshots. */
+const MAX_HISTORY_TRICKS = 500;
 
 function ok(state: GameState): EngineResult {
   return { ok: true, state };
@@ -61,9 +66,18 @@ function addLog(
   state: GameState,
   type: MatchEventLogEntry['type'],
   message: string,
-  nowMs: number
+  nowMs: number,
+  fx?: TableFx,
+  fxCount?: number
 ): void {
-  state.eventLog.push({ id: nextId(state, 'log'), type, message, timestamp: nowMs });
+  state.eventLog.push({
+    id: nextId(state, 'log'),
+    type,
+    message,
+    timestamp: nowMs,
+    ...(fx ? { fx } : {}),
+    ...(fxCount !== undefined ? { fxCount } : {}),
+  });
   if (state.eventLog.length > 100) {
     state.eventLog = state.eventLog.slice(-100);
   }
@@ -306,12 +320,17 @@ export function startMatch(prev: GameState, actorId: string, rng: Rng, nowMs: nu
     p.eliminated = false;
     p.team = rules.teams ? (p.team ?? (i % 2 === 0 ? 'A' : 'B')) : undefined;
     p.riskUsed = false;
+    p.risksUsed = 0;
+    p.specialsPlayed = 0;
     p.riskingThisRound = false;
     p.exactStreak = 0;
     p.completedChallenges = [];
     p.challengePoints = 0;
   }
   state.roundNumber = 0;
+  state.history = [];
+  state.startedAt = nowMs;
+  state.endedAt = undefined;
   setupRound(state, 1, rng, nowMs);
   state.stateVersion += 1;
   return ok(state);
@@ -361,6 +380,8 @@ function setupRound(state: GameState, roundNumber: number, rng: Rng, nowMs: numb
   state.pendingPrompt = null;
   state.lastTrickResult = null;
   state.lastChallengeAwards = [];
+  state.history = (state.history ?? []).filter((r) => r.roundNumber !== roundNumber);
+  state.history.push({ roundNumber, trumpColor: state.trumpColor, tricks: [] });
   state.phase = 'CALLING';
   addLog(
     state,
@@ -400,9 +421,11 @@ export function submitBid(
   const player = state.players[state.turnIndex]!;
   player.bid = bid;
 
-  const activatedRisk = Boolean(riskIt && rules.riskIt && !rules.battleRoyale && !player.riskUsed);
+  const risksUsed = getRisksUsed(player);
+  const activatedRisk = Boolean(riskIt && rules.riskIt && !rules.battleRoyale && risksUsed < rules.riskItLimit);
   if (activatedRisk) {
-    player.riskUsed = true;
+    player.risksUsed = risksUsed + 1;
+    player.riskUsed = player.risksUsed >= rules.riskItLimit;
     player.riskingThisRound = true;
   }
 
@@ -478,6 +501,7 @@ export function playCard(
   const player = state.players[playerIdx]!;
   const cardIdx = player.hand.findIndex((c) => c.id === cardId);
   const [card] = player.hand.splice(cardIdx, 1);
+  if (card!.kind === 'special') player.specialsPlayed = (player.specialsPlayed ?? 0) + 1;
 
   resolvePlayedCardIntoPile(state, playerIdx, card!, false, false, false, 0, rng, nowMs);
   if (state.pendingPrompt === null) {
@@ -552,11 +576,12 @@ function resolvePlayedCardIntoPile(
   }
 
   if (snared) {
-    addLog(state, 'DESTROYED', `${player.name}'s ${cardDisplayName(card)} was ambushed by Crocodile!`, nowMs);
+    addLog(state, 'DESTROYED', `${player.name}'s ${cardDisplayName(card)} was ambushed by Crocodile!`, nowMs, 'ambush');
   } else if (destroyedByHedgehog) {
-    addLog(state, 'DESTROYED', `${player.name}'s ${cardDisplayName(card)} was destroyed by Hedgehog!`, nowMs);
+    addLog(state, 'DESTROYED', `${player.name}'s ${cardDisplayName(card)} was destroyed by Hedgehog!`, nowMs, 'hedgehog');
   } else {
-    addLog(state, 'CARD_PLAY', `${player.name} played ${cardDisplayName(card)}.`, nowMs);
+    const fx = card.kind === 'dragon' ? 'dragon' : card.kind === 'special' ? 'special' : undefined;
+    addLog(state, 'CARD_PLAY', `${player.name} played ${cardDisplayName(card)}.`, nowMs, fx);
   }
 
   if (destroyed || card.kind !== 'special' || !card.specialId) return;
@@ -599,7 +624,7 @@ function triggerSpecialEffect(
       for (const p of alive) {
         p.hand.push(...state.deck.splice(0, drawCount));
       }
-      addLog(state, 'SPECIAL', `Armadillo! Every player drew ${drawCount} card${drawCount === 1 ? '' : 's'}.`, nowMs);
+      addLog(state, 'SPECIAL', `Armadillo! Every player drew ${drawCount} card${drawCount === 1 ? '' : 's'}.`, nowMs, 'armadillo');
       return;
     }
 
@@ -608,7 +633,7 @@ function triggerSpecialEffect(
       if (count === 0) return;
       state.deck = shuffleWithRng([...state.deck, ...player.hand], rng);
       player.hand = state.deck.splice(0, count);
-      addLog(state, 'SPECIAL', `T-Rex! ${player.name} shuffled their hand into the deck and redrew ${player.hand.length} cards.`, nowMs);
+      addLog(state, 'SPECIAL', `T-Rex! ${player.name} shuffled their hand into the deck and redrew ${player.hand.length} cards.`, nowMs, 't_rex');
       return;
     }
 
@@ -619,7 +644,7 @@ function triggerSpecialEffect(
       for (let i = 0; i < alive.length; i++) {
         alive[i]!.hand = pool.splice(0, sizes[i]!);
       }
-      addLog(state, 'SPECIAL', 'Blizzard! All players shuffled hands and redrew.', nowMs);
+      addLog(state, 'SPECIAL', 'Blizzard! All players shuffled hands and redrew.', nowMs, 'blizzard');
       return;
     }
 
@@ -630,7 +655,7 @@ function triggerSpecialEffect(
       }
       const idx = rng.nextInt(state.deck.length);
       const [drawn] = state.deck.splice(idx, 1);
-      addLog(state, 'SPECIAL', `${player.name}'s Egg hatched into ${cardDisplayName(drawn!)}!`, nowMs);
+      addLog(state, 'SPECIAL', `${player.name}'s Egg hatched into ${cardDisplayName(drawn!)}!`, nowMs, 'egg');
       resolvePlayedCardIntoPile(state, playerIdx, drawn!, true, true, false, chainDepth + 1, rng, nowMs, entry.card.id, fromReveal);
       return;
     }
@@ -645,7 +670,7 @@ function triggerSpecialEffect(
       }
       const chosenIdx = specialIndices[rng.nextInt(specialIndices.length)]!;
       const [drawn] = state.deck.splice(chosenIdx, 1);
-      addLog(state, 'SPECIAL', `${player.name}'s Golden Egg hatched into ${cardDisplayName(drawn!)}!`, nowMs);
+      addLog(state, 'SPECIAL', `${player.name}'s Golden Egg hatched into ${cardDisplayName(drawn!)}!`, nowMs, 'golden_egg');
       resolvePlayedCardIntoPile(state, playerIdx, drawn!, true, true, false, chainDepth + 1, rng, nowMs, entry.card.id, fromReveal);
       return;
     }
@@ -871,7 +896,8 @@ export function resolvePrompt(
           recordPendingDiscard(state, stolenCard);
           state.pile[victimIdx] = {
             playerId: victimEntry.playerId,
-            card: { ...raccoonCard, isVirtual: true },
+            // Unique id: sharing the thief's Raccoon id made the stolen card overwrite this slot.
+            card: { ...raccoonCard, id: nextId(state, 'swapped'), isVirtual: true },
             destroyed: false,
             hiddenByAnaconda: false,
             countsAsSpecialForKomodo: true,
@@ -971,14 +997,23 @@ function finalizeTrick(state: GameState, nowMs: number): void {
   state.phase = 'TRICK_RESOLUTION';
 
   if (result.voided) {
-    addLog(state, 'VOIDED', 'Salamander voided the pile — nobody wins this trick!', nowMs);
+    const bySalamander = state.pile.some((e) => !e.destroyed && isSalamander(e.card));
+    addLog(
+      state,
+      'VOIDED',
+      bySalamander
+        ? 'Salamander voided the pile — nobody wins this trick!'
+        : 'Every card was destroyed — nobody wins this trick!',
+      nowMs,
+      bySalamander ? 'salamander' : undefined
+    );
   } else if (result.winnerId) {
     const winner = state.players.find((p) => p.id === result.winnerId);
     const winningEntry = state.pile.find((e) => e.card.id === result.winningCardId);
     if (winner) {
       winner.tricksWon += result.tricksAwarded;
       const extra = result.tricksAwarded > 1 ? ` (+${result.tricksAwarded} total via Komodo!)` : '';
-      addLog(state, 'TRICK_WON', `${winner.name} won the trick${extra}.`, nowMs);
+      addLog(state, 'TRICK_WON', `${winner.name} won the trick${extra}.`, nowMs, result.komodoCount ? 'komodo' : undefined, result.komodoCount);
 
       // Trick-level Room Challenges
       if (winningEntry?.card.kind === 'number' && winningEntry.card.value === 1) {
@@ -1006,7 +1041,7 @@ function advanceAfterPlay(state: GameState, lastPlayerIdx: number, rng: Rng, now
           delete state.snaredCardIds[entry.card.id];
           entry.destroyed = true;
           entry.destroyedBy = 'crocodile';
-          addLog(state, 'DESTROYED', `${owner?.name ?? 'Player'}'s ${cardDisplayName(entry.card)} was ambushed by Crocodile!`, nowMs);
+          addLog(state, 'DESTROYED', `${owner?.name ?? 'Player'}'s ${cardDisplayName(entry.card)} was ambushed by Crocodile!`, nowMs, 'ambush');
         }
       }
       // 2. Run Hedgehog destruction pass sequentially across the revealed pile.
@@ -1016,7 +1051,7 @@ function advanceAfterPlay(state: GameState, lastPlayerIdx: number, rng: Rng, now
         if (!prevDestroyed[i] && state.pile[i]!.destroyed) {
           const entry = state.pile[i]!;
           const owner = state.players.find((p) => p.id === entry.playerId);
-          addLog(state, 'DESTROYED', `${owner?.name ?? 'Player'}'s ${cardDisplayName(entry.card)} was destroyed by Hedgehog!`, nowMs);
+          addLog(state, 'DESTROYED', `${owner?.name ?? 'Player'}'s ${cardDisplayName(entry.card)} was destroyed by Hedgehog!`, nowMs, 'hedgehog');
         }
       }
       // 3. Queue surviving revealed specials in play order, then resolveTrick once drained.
@@ -1054,17 +1089,20 @@ export function completeTrickHold(prev: GameState, nowMs: number): EngineResult 
       state.discardThisRound.push(e.card);
     }
   }
+  recordTrickHistory(state);
   state.pile = [];
   state.deferredRevealQueue = undefined;
 
   if (result && !result.voided && result.winnerId) {
     const winnerIdx = state.players.findIndex((p) => p.id === result.winnerId);
     if (rules.twister && winnerIdx > 0) {
+      const starterId = state.players[state.roundStarterIndex]?.id;
       const [winnerPlayer] = state.players.splice(winnerIdx, 1);
       state.players.unshift(winnerPlayer!);
       state.players.forEach((p, idx) => {
         p.seatIndex = idx;
       });
+      state.roundStarterIndex = Math.max(0, state.players.findIndex((p) => p.id === starterId));
       state.turnIndex = 0;
     } else {
       state.turnIndex = winnerIdx !== -1 ? winnerIdx : 0;
@@ -1096,6 +1134,7 @@ export function completeTrickHold(prev: GameState, nowMs: number): EngineResult 
         tricksWon: p.tricksWon,
         delta: baseDelta,
         cumulative: p.score,
+        ...(p.riskingThisRound ? { risked: true } : {}),
       });
 
       p.exactStreak = exact ? (p.exactStreak ?? 0) + 1 : 0;
@@ -1159,12 +1198,153 @@ export function completeTrickHold(prev: GameState, nowMs: number): EngineResult 
         addLog(state, 'ROUND_END', `Round ${state.roundNumber} scored.`, nowMs);
       }
     }
+    if (state.phase === 'GAME_OVER') state.endedAt = nowMs;
   } else {
     state.phase = 'PLAYING_TRICK';
   }
 
   state.stateVersion += 1;
   return ok(state);
+}
+
+function historyCardCode(card: Card): string {
+  if (card.kind === 'number') return `${card.color}:${card.value}`;
+  return card.kind === 'special' ? (card.specialId ?? 'special') : card.kind;
+}
+
+function recordTrickHistory(state: GameState): void {
+  const round = state.history?.find((r) => r.roundNumber === state.roundNumber);
+  if (!round) return;
+  const result = state.lastTrickResult;
+  const trick: HistoryTrick = {
+    plays: state.pile.map((e) => ({
+      playerId: e.playerId,
+      card: historyCardCode(e.card),
+      ...(e.destroyed ? { destroyed: true } : {}),
+      ...(result?.winningCardId === e.card.id ? { won: true } : {}),
+    })),
+    winnerId: result?.winnerId ?? null,
+    tricksAwarded: result?.tricksAwarded ?? 0,
+  };
+  round.tricks.push(trick);
+  const count = () => state.history!.reduce((n, r) => n + r.tricks.length, 0);
+  while (state.history!.length > 1 && count() > MAX_HISTORY_TRICKS) state.history!.shift();
+}
+
+/** Undoes what the unfinished round already awarded, so replaying it cannot pay out twice. */
+function rollBackRound(state: GameState): void {
+  for (const award of state.lastChallengeAwards ?? []) {
+    const p = state.players.find((pl) => pl.id === award.playerId);
+    if (!p) continue;
+    p.score -= award.points;
+    p.challengePoints = (p.challengePoints ?? 0) - award.points;
+    p.completedChallenges = p.completedChallenges?.filter((id) => id !== award.challengeId);
+  }
+  for (const p of state.players) {
+    if (!p.riskingThisRound) continue;
+    p.risksUsed = Math.max(0, getRisksUsed(p) - 1);
+    p.riskUsed = false;
+  }
+}
+
+/**
+ * Host removes a player (DEC-019). Mid-round the round is dealt again without them; scores from
+ * finished rounds stand. With one player left the room returns to the lobby.
+ */
+export function removePlayer(
+  prev: GameState,
+  actorId: string,
+  targetId: string,
+  rng: Rng,
+  nowMs: number
+): EngineResult {
+  const actor = prev.players.find((p) => p.id === actorId);
+  if (!actor?.isHost) return fail('FORBIDDEN_NOT_HOST', 'Only the host can kick players.');
+  if (actorId === targetId) return fail('INVALID_PAYLOAD', 'Cannot kick yourself.');
+  const target = prev.players.find((p) => p.id === targetId);
+  if (!target) return fail('INVALID_PAYLOAD', 'Player not found.');
+
+  const rules = normalizeSpecialRules(prev.settings.specialRules, prev.settings.mode);
+  const inMatch = prev.phase !== 'LOBBY' && prev.phase !== 'GAME_OVER';
+  if (inMatch && rules.teams) {
+    return fail('INVALID_PHASE', 'Teams must stay even, so players cannot be kicked during a Teams match.');
+  }
+
+  const state = structuredClone(prev);
+  const turnId = state.players[state.turnIndex]?.id;
+  const starterId = state.players[state.roundStarterIndex]?.id;
+  // An eliminated player holds no cards, so the round goes on without them.
+  const redeal = inMatch && state.phase !== 'ROUND_SCORING' && !target.eliminated;
+  if (redeal) rollBackRound(state);
+  state.players = state.players.filter((p) => p.id !== targetId);
+  state.players.forEach((p, idx) => {
+    p.seatIndex = idx;
+  });
+  state.lastChallengeAwards = (state.lastChallengeAwards ?? []).filter((a) => a.playerId !== targetId);
+  state.turnIndex = Math.max(0, state.players.findIndex((p) => p.id === turnId));
+  state.roundStarterIndex = Math.max(0, state.players.findIndex((p) => p.id === starterId));
+  state.stateVersion += 1;
+  addLog(state, 'SYSTEM', `${target.name} was removed by the host.`, nowMs);
+  if (!inMatch) return ok(state);
+
+  if (state.players.length < 2) {
+    resetToLobby(state);
+    return ok(state);
+  }
+  const alive = state.players.filter((p) => !p.eliminated);
+  if (rules.battleRoyale && alive.length < 2) {
+    clearTable(state);
+    state.phase = 'GAME_OVER';
+    state.endedAt = nowMs;
+    addLog(state, 'GAME_OVER', `${alive[0]?.name ?? 'Nobody'} is the last player standing!`, nowMs);
+    return ok(state);
+  }
+  if (redeal) setupRound(state, state.roundNumber, rng, nowMs);
+  return ok(state);
+}
+
+function clearTable(state: GameState): void {
+  state.deck = [];
+  state.pile = [];
+  state.discardThisRound = [];
+  state.pendingDiscardThisRound = [];
+  state.deferredRevealQueue = undefined;
+  state.pendingPrompt = null;
+  state.lastTrickResult = null;
+  state.snaredCardIds = {};
+  for (const p of state.players) p.hand = [];
+}
+
+function resetToLobby(state: GameState): void {
+  clearTable(state);
+  state.phase = 'LOBBY';
+  state.roundNumber = 0;
+  state.turnIndex = 0;
+  state.roundStarterIndex = 0;
+  state.trumpColor = null;
+  state.swapMode = null;
+  state.suddenDeath = false;
+  state.lastChallengeAwards = [];
+  state.history = [];
+  state.startedAt = undefined;
+  state.endedAt = undefined;
+  for (const p of state.players) {
+    Object.assign(p, {
+      bid: null,
+      tricksWon: 0,
+      score: 0,
+      roundScores: [],
+      lives: undefined,
+      eliminated: false,
+      riskUsed: false,
+      risksUsed: 0,
+      riskingThisRound: false,
+      specialsPlayed: 0,
+      exactStreak: 0,
+      completedChallenges: [],
+      challengePoints: 0,
+    });
+  }
 }
 
 /** Dev/test invariant assertion helper. */
