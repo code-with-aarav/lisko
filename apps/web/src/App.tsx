@@ -29,7 +29,7 @@ import { NamePromptModal } from './components/NamePromptModal';
 import { PreferencesModal } from './components/PreferencesModal';
 import { useGameSocket, type SavedSession } from './hooks/useGameSocket';
 import { isRejoinSeatGone, readRejoinSeat, saveRejoinSeat } from './rejoin';
-import { playTone } from './sfx';
+import { playTone, setMusic, setVoices } from './sfx';
 
 const NAME_ADJECTIVES = ['Sneaky', 'Speedy', 'Lucky', 'Bold', 'Chill', 'Wild', 'Clever', 'Swift', 'Sunny', 'Funky'];
 const NAME_ANIMALS = ['Gecko', 'Iguana', 'Dragon', 'Raccoon', 'Komodo', 'Snake', 'T-Rex', 'Chameleon', 'Squirrel', 'Unicorn'];
@@ -48,6 +48,8 @@ const MUTED_KEY = 'lisko_muted_v1';
 const COLORBLIND_KEY = 'lisko_colorblind_v1';
 const CONFETTI_KEY = 'lisko_confetti_v1';
 const AVATAR_KEY = 'lisko_avatar_v1';
+const MUSIC_KEY = 'lisko_music_v1';
+const VOICES_KEY = 'lisko_voices_v1';
 /** Kept for the tab only, so the door asks again next visit. */
 const DOOR_SKIPPED_KEY = 'lisko_door_skipped_v1';
 
@@ -183,6 +185,8 @@ export function App() {
   const [muted, setMuted] = useState(() => localStorage.getItem(MUTED_KEY) === '1');
   const [colorblindMode, setColorblindMode] = useState(() => localStorage.getItem(COLORBLIND_KEY) === '1');
   const [confettiEnabled, setConfettiEnabled] = useState(() => localStorage.getItem(CONFETTI_KEY) !== '0');
+  const [music, setMusicOn] = useState(() => localStorage.getItem(MUSIC_KEY) !== '0');
+  const [voices, setVoicesOn] = useState(() => localStorage.getItem(VOICES_KEY) !== '0');
   const [avatarId, setAvatarId] = useState<AvatarId>(() => readSavedAvatar());
   const [confettiBurst, setConfettiBurst] = useState<Array<{ id: number; left: string; color: string; delay: string }>>([]);
   const [copied, setCopied] = useState(false);
@@ -192,6 +196,8 @@ export function App() {
 
   const lastTurnRef = useRef<string | null>(null);
   const lastResultRef = useRef<string | null>(null);
+  const lastStartRef = useRef<string | number | null>(null);
+  const riskCountRef = useRef({ key: '', count: 0 });
   const toastTimer = useRef<number | null>(null);
   const copiedNoticeTimer = useRef<number | null>(null);
 
@@ -223,11 +229,12 @@ export function App() {
   // Kicked, or the server no longer knows this seat: there is nothing to rejoin.
   const handleSessionInvalid = useCallback(() => {
     if (session) forgetSeat(session.roomCode);
+    if (session && game) playTone('kicked', muted);
     if (rejoinSeat?.roomCode === session?.roomCode) updateRejoinSeat(null);
     clearSession();
     // Otherwise a reload would follow the room link and join again on its own.
     window.history.replaceState({}, '', '/');
-  }, [rejoinSeat, session, updateRejoinSeat, clearSession]);
+  }, [rejoinSeat, session, updateRejoinSeat, clearSession]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const handleChatSound = useCallback(() => playTone('chat', muted), [muted]);
 
@@ -242,6 +249,24 @@ export function App() {
   useEffect(() => { localStorage.setItem(COLORBLIND_KEY, colorblindMode ? '1' : '0'); }, [colorblindMode]);
   useEffect(() => { localStorage.setItem(CONFETTI_KEY, confettiEnabled ? '1' : '0'); }, [confettiEnabled]);
   useEffect(() => { localStorage.setItem(AVATAR_KEY, avatarId); }, [avatarId]);
+  useEffect(() => {
+    localStorage.setItem(VOICES_KEY, voices ? '1' : '0');
+    setVoices(voices);
+  }, [voices]);
+  // Browsers hold sound back until the first tap or key press.
+  useEffect(() => {
+    localStorage.setItem(MUSIC_KEY, music ? '1' : '0');
+    const want = music && !muted;
+    if (!want) return setMusic(false);
+    const start = () => setMusic(true);
+    start();
+    window.addEventListener('pointerdown', start);
+    window.addEventListener('keydown', start);
+    return () => {
+      window.removeEventListener('pointerdown', start);
+      window.removeEventListener('keydown', start);
+    };
+  }, [music, muted]);
 
   const handleSelectAvatar = (next: AvatarId) => {
     setAvatarId(next);
@@ -514,6 +539,16 @@ export function App() {
     const resultKey = `${game.startedAt}:${game.roundNumber}:${game.phase}`;
     const newResult = lastResultRef.current !== resultKey;
     lastResultRef.current = resultKey;
+    // The first deal of a match.
+    if (game.phase !== 'LOBBY' && game.startedAt && lastStartRef.current !== game.startedAt) {
+      if (lastStartRef.current !== null || game.roundNumber === 1) playTone('start', muted);
+      lastStartRef.current = game.startedAt;
+    }
+    // Someone has just staked their round on Risk it!
+    const riskKey = `${game.startedAt}:${game.roundNumber}`;
+    const risking = game.players.filter((p) => p.riskingThisRound).length;
+    if (riskCountRef.current.key === riskKey && risking > riskCountRef.current.count) playTone('risk', muted);
+    riskCountRef.current = { key: riskKey, count: risking };
     if (game.phase === 'TRICK_RESOLUTION' && game.lastTrickResult) {
       if (newResult) playTone(game.lastTrickResult.voided ? 'void' : 'win', muted);
     } else if (game.phase === 'ROUND_SCORING') {
@@ -527,7 +562,8 @@ export function App() {
       const team = game.players.find((p) => p.id === game.myId)?.team;
       const won = game.winningTeam ? game.winningTeam === team : mine?.rank === 1;
       if (newResult && mine) {
-        playTone(won ? 'victory' : 'defeat', muted);
+        const last = !game.winningTeam && game.players.length > 2 && mine.rank === Math.max(...(game.standings ?? []).map((st) => st.rank));
+        playTone(won ? 'victory' : last ? 'last' : 'defeat', muted);
         if (won) triggerConfetti();
       }
     } else if (game.turnPlayerId === game.myId && lastTurnRef.current !== game.myId && (game.phase === 'CALLING' || game.phase === 'PLAYING_TRICK')) {
@@ -535,6 +571,14 @@ export function App() {
     }
     lastTurnRef.current = game.turnPlayerId;
   }, [game?.phase, game?.turnPlayerId, game?.stateVersion, muted, triggerConfetti]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // Nudge whoever sits on their turn for too long.
+  const myTurn = Boolean(game && game.turnPlayerId === game.myId && (game.phase === 'CALLING' || game.phase === 'PLAYING_TRICK'));
+  useEffect(() => {
+    if (!myTurn) return;
+    const nudge = window.setTimeout(() => playTone('slow', muted), 20_000);
+    return () => window.clearTimeout(nudge);
+  }, [myTurn, game?.stateVersion, muted]);
 
   const handleCreateRoom = async () => {
     setError(null);
@@ -782,6 +826,10 @@ export function App() {
         onToggleMuted={() => setMuted((v) => !v)}
         onToggleColorblind={() => setColorblindMode((v) => !v)}
         onToggleConfetti={() => setConfettiEnabled((v) => !v)}
+        music={music}
+        voices={voices}
+        onToggleMusic={() => setMusicOn((v) => !v)}
+        onToggleVoices={() => setVoicesOn((v) => !v)}
         onSelectAvatar={handleSelectAvatar}
         onClearData={session ? undefined : clearBrowserData}
         onClose={() => setInfoModal(null)}

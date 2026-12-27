@@ -9,6 +9,10 @@ interface PreferencesModalProps {
   onToggleMuted: () => void;
   onToggleColorblind: () => void;
   onToggleConfetti: () => void;
+  music?: boolean;
+  voices?: boolean;
+  onToggleMusic?: () => void;
+  onToggleVoices?: () => void;
   onSelectAvatar: (next: AvatarId) => void;
   /** Absent while in a room, where clearing would lose the player's seat. */
   onClearData?: () => void;
@@ -52,6 +56,10 @@ export function PreferencesModal({
   onToggleMuted,
   onToggleColorblind,
   onToggleConfetti,
+  music = false,
+  voices = false,
+  onToggleMusic,
+  onToggleVoices,
   onSelectAvatar,
   onClearData,
   onClose,
@@ -59,27 +67,29 @@ export function PreferencesModal({
   return (
     <div
       className="fixed inset-0 z-90 flex items-center justify-center p-6"
-      style={{ backgroundColor: 'rgba(0, 0, 0, 0.9)' }}
+      style={{ backgroundColor: 'rgba(10, 10, 10, 0.75)' }}
       onClick={onClose}
     >
-      <div className="w-full max-w-[400px] max-h-[92vh] overflow-y-auto text-left space-y-6" onClick={(e) => e.stopPropagation()}>
+      <div className="lk-pop w-full max-w-[440px] max-h-[92vh] overflow-y-auto text-left space-y-6 bg-white border-[6px] border-ink p-6 shadow-[10px_10px_0_#FFE600]" onClick={(e) => e.stopPropagation()}>
         <h2 className="font-display text-[26px] sm:text-[28px] text-ink leading-none">
           PREFERENCES
         </h2>
 
         <div className="space-y-3">
-          <div className="inline-block bg-white text-black font-display text-[15px] leading-none px-2 py-1 ">
+          <div className="inline-block bg-ink text-white font-display text-[15px] leading-none px-2 py-1 ">
             AVATAR
           </div>
           <AvatarPicker value={avatarId} onChange={onSelectAvatar} />
         </div>
 
         <div className="space-y-3">
-          <div className="inline-block bg-white text-black font-display text-[15px] leading-none px-2 py-1 ">
+          <div className="inline-block bg-ink text-white font-display text-[15px] leading-none px-2 py-1 ">
             IN-GAME
           </div>
           <div className="space-y-2.5">
             <PrefCheckbox checked={!muted} label="Play sound effects" onToggle={onToggleMuted} />
+            {onToggleVoices && <PrefCheckbox checked={voices} label="Play meme clips at the big moments" onToggle={onToggleVoices} />}
+            {onToggleMusic && <PrefCheckbox checked={music} label="Play music" onToggle={onToggleMusic} />}
             <PrefCheckbox
               checked={colorblindMode}
               label="Colorblind Mode (will show text next to colored cards)"
@@ -94,7 +104,7 @@ export function PreferencesModal({
         </div>
 
         <div className="space-y-3">
-          <div className="inline-block bg-white text-black font-display text-[15px] leading-none px-2 py-1 ">
+          <div className="inline-block bg-ink text-white font-display text-[15px] leading-none px-2 py-1 ">
             COOKIES &amp; STORAGE
           </div>
           <p className="text-[12.5px] leading-snug text-ink/70">
