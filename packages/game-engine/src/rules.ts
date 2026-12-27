@@ -21,6 +21,11 @@ export function getForbiddenBid(state: GameState, playerId: string): number | nu
   return forbidden >= 0 && forbidden <= targetTotal ? forbidden : null;
 }
 
+/** Rooms saved before the per-game limit existed only have the boolean `riskUsed`. */
+export function getRisksUsed(player: Pick<PlayerState, 'risksUsed' | 'riskUsed'>): number {
+  return player.risksUsed ?? (player.riskUsed ? 1 : 0);
+}
+
 export function isSquirrelActiveOnPile(state: GameState): boolean {
   return state.pile.some(
     (entry) => !entry.destroyed && !entry.hiddenByAnaconda && isSquirrel(entry.card)

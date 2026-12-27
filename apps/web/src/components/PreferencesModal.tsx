@@ -10,6 +10,8 @@ interface PreferencesModalProps {
   onToggleColorblind: () => void;
   onToggleConfetti: () => void;
   onSelectAvatar: (next: AvatarId) => void;
+  /** Absent while in a room, where clearing would lose the player's seat. */
+  onClearData?: () => void;
   onClose: () => void;
 }
 
@@ -51,6 +53,7 @@ export function PreferencesModal({
   onToggleColorblind,
   onToggleConfetti,
   onSelectAvatar,
+  onClearData,
   onClose,
 }: PreferencesModalProps) {
   return (
@@ -59,7 +62,7 @@ export function PreferencesModal({
       style={{ backgroundColor: 'rgba(0, 0, 0, 0.9)' }}
       onClick={onClose}
     >
-      <div className="w-full max-w-[400px] text-left space-y-6" onClick={(e) => e.stopPropagation()}>
+      <div className="w-full max-w-[400px] max-h-[92vh] overflow-y-auto text-left space-y-6" onClick={(e) => e.stopPropagation()}>
         <h2 className="font-display text-[26px] sm:text-[28px] text-white uppercase tracking-[0.5px] leading-none">
           PREFERENCES
         </h2>
@@ -76,7 +79,7 @@ export function PreferencesModal({
             IN-GAME
           </div>
           <div className="space-y-2.5">
-            <PrefCheckbox checked={!muted} label="Play sound effect when it is my turn" onToggle={onToggleMuted} />
+            <PrefCheckbox checked={!muted} label="Play sound effects" onToggle={onToggleMuted} />
             <PrefCheckbox
               checked={colorblindMode}
               label="Colorblind Mode (will show text next to colored cards)"
@@ -88,6 +91,24 @@ export function PreferencesModal({
               onToggle={onToggleConfetti}
             />
           </div>
+        </div>
+
+        <div className="space-y-3">
+          <div className="inline-block bg-white text-black font-display text-[15px] uppercase leading-none px-2 py-1 tracking-[0.3px]">
+            COOKIES &amp; STORAGE
+          </div>
+          <p className="text-[12.5px] leading-snug text-[#c5c5c5]">
+            Lisko keeps one sign-in cookie, plus your name, avatar, preferences and room seats in this browser. Lisko itself has no ads or trackers. Home page videos come from YouTube and chat GIFs from GIPHY, which have their own policies.
+          </p>
+          {onClearData && (
+            <button
+              type="button"
+              onClick={onClearData}
+              className="rounded-[4px] border border-white/40 hover:border-white text-white font-bold text-[12px] px-3.5 py-2 cursor-pointer bg-transparent"
+            >
+              Sign out and clear this browser
+            </button>
+          )}
         </div>
 
         <div className="flex items-center gap-3 pt-1">

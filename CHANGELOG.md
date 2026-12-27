@@ -15,6 +15,13 @@ All notable changes are recorded here ([Keep a Changelog](https://keepachangelog
 ## [Unreleased] — Phases 1–5 Complete (Pre-Release)
 
 ### Added
+- **Owner backlog (`DEC-019`, `FR-043`–`FR-058`):**
+  - *Host controls:* card history (off / finished / all), spectators, bots for absent players, stopwatch, risks per player, and kicking mid-match (the round is dealt again).
+  - *Accounts:* leaderboard with clans and rivals, *Stay signed in*, optional Google sign-in, and clearing stored data.
+  - *Table:* card zoom, hand sorting, last-trick peek, quick phrases, keyboard play, special-card animations, trick sweep, and richer sounds.
+  - *Podium:* superlatives, plus text and image recaps.
+  - *Other:* optional GIPHY GIFs in chat and home-screen install. Round results no longer fill the screen with green or red.
+  - Database migration `v4` runs automatically on the next start.
 - **Full-stack monorepo (`DEC-010`):** React 18 + Vite 6 + Tailwind v4 (`apps/web`), Express 5 + Socket.IO 4 + `pg` (`apps/server`), pure `@lisko/game-engine`, Zod `@lisko/shared`.
 - **Canonical live specs (`specs/`):** 6 synchronized specs covering rules, card catalog (`60–102`), trick resolution, scoring, multiplayer/state, and UI bindings.
 - **Gameplay & modes:** 18 special cards, 5 Room Challenges (`DEC-009`), `Battle Royale` (3 lives + Sudden Death), `Teams` (balanced `2v2`/`3v3` + `room:set_team` + `winningTeam`), `Risk it!` / `Secret risking`, `Secret guessing`, `Twister`, `Until The Bitter End`, `DEC-004` shared-rank tiebreaker.

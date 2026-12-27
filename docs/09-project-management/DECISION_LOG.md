@@ -12,7 +12,7 @@ last_updated: "2026-12-26"
 
 ## 1. Document Purpose
 
-Tracks **product, governance, research, and operational decisions** (`DEC-001`–`DEC-018`) alongside open questions (`OQ-001`–`OQ-009`). Technical architecture decisions live authoritatively in [ARCHITECTURE_DECISION_RECORDS.md](../05-technical-architecture/ARCHITECTURE_DECISION_RECORDS.md).
+Tracks **product, governance, research, and operational decisions** (`DEC-001`–`DEC-019`) alongside open questions (`OQ-001`–`OQ-009`). Technical architecture decisions live authoritatively in [ARCHITECTURE_DECISION_RECORDS.md](../05-technical-architecture/ARCHITECTURE_DECISION_RECORDS.md).
 
 ## 2. Decisions Registry
 
@@ -36,6 +36,7 @@ Tracks **product, governance, research, and operational decisions** (`DEC-001`�
 | **DEC-016** | Target Platform | Web application vs native applications | **APPROVED — WEB**. Responsive browser-based desktop and mobile web; native app binaries are not in current scope. | Owner | 2026-12-25 |
 | **DEC-017** | Room Code Format & Failed-Join Limit | 6 letters (`A–Z`) via `crypto.randomInt`, unique among active rooms, case-insensitive, lobby Copy Code + single auto-uppercasing join input, 10 failed joins/min/IP | **APPROVED** — Replaces earlier unambiguous alphanumeric `A–Z`/`2–9` (6-char) / `4–8` regex spec for private personal use. | Owner | 2026-12-26 |
 | **DEC-018** | Code-Only Join & Player Name Prompt | No room passcode and no invite token; join solely by 6-letter room code. Show `HI! / What's your player name?` prompt (with *Make Me One* + *Confirm*) on both create and join. | **APPROVED** — Supersedes `DEC-005`. No public room directory remains enforced (`DEC-014`). | Owner | 2026-12-26 |
+| **DEC-019** | Owner Feature Backlog | Round history, leaderboard, GIFs, spectators, mid-match kick, bot takeover, stopwatch, neutral round results, Google sign-in, risk limit, zoom, sorting, superlatives, recap, phrases, shortcuts, install, animations and sounds | **APPROVED** from the owner's backlog. Choices made while implementing, open to change: history shows finished rounds only by default (card counting); only signed-in accounts count on the leaderboard, visible to signed-in players only (`DEC-014`); kicking is off mid-match in `Teams` (sides would be uneven); GIFs come from GIPHY. Supersedes the pause in `FR-028`. | Owner | 2026-12-27 |
 
 
 ## 3. Open Questions Quick Cross-Index
@@ -66,3 +67,4 @@ Tracks **product, governance, research, and operational decisions** (`DEC-001`�
 | 0.8.0 | 2026-12-26 | Project Management | Approved `DEC-006` (Supabase PostgreSQL via `DATABASE_URL`) and resolved `DEC-008` / `OQ-004` (built-in video/audio chat excluded and removed). |
 | 0.9.0 | 2026-12-26 | Project Management | Locked `DEC-004` (shared rank), Squirrel (`kind !== 'number'`), Hedgehog-vs-Hedgehog (destroyed), Salamander void leader (original leader), Battle Royale Sudden Death, Teams (4p/6p only), Risk it! (`2x`/`4x` base only), and all 5 Room Challenges in `@lisko/game-engine`. |
 | 0.10.0 | 2026-12-26 | Project Management | Updated `DEC-012` from `card_inventory_updated_ranges.xlsx`: Dragons (`4–4`) & Snakes (`4–4`) fixed ON (base always `60`); all 18 specials strictly capped `0..maxCount` (max `102`). |
+| 0.11.0 | 2026-12-27 | Project Management | Recorded `DEC-019` (owner feature backlog). |

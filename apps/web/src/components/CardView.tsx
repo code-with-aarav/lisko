@@ -153,13 +153,15 @@ export function CardView({
   const label = describeCard(card);
   const notPlayable = interactive && isDimmed && !isLegal;
 
+  // Disabled buttons swallow pointer events, which would stop hover-to-read on cards in the pile.
+  const Tag = interactive ? 'button' : 'div';
+
   return (
-    <button
-      type="button"
-      onClick={onClick}
-      disabled={!interactive}
-      title={title ?? label}
+    <Tag
+      {...(interactive ? { type: 'button' as const, onClick } : { role: 'img' })}
+      {...(title ? { title } : {})}
       aria-label={label}
+      data-card={JSON.stringify({ ...card, id: 'zoom' })}
       className={[
         size,
         'relative rounded-[8px] border-2 flex flex-col justify-between p-1.5 sm:p-2 transition-all duration-150 select-none text-left focus-visible:outline-2 focus-visible:outline-[#00a800]',
@@ -274,6 +276,6 @@ export function CardView({
           </div>
         </>
       )}
-    </button>
+    </Tag>
   );
 }

@@ -32,6 +32,10 @@ Authoritative catalog of all planned server/client environment variables, format
 | `ROOM_LOBBY_TTL_MINUTES` | No | `120` | No | Idle lobby expiry (2 h default) |
 | `ROOM_IN_GAME_TTL_HOURS` | No | `24` | No | Preserve abandoned active match for 24 h |
 | `HOST_GRACE_SECONDS` | No | `45` | No | Delay before auto-transferring Host crown on disconnect |
+| `PUBLIC_URL` | For Google sign-in | — | No | Public site address, no trailing slash. Google redirect URI: `<PUBLIC_URL>/api/v1/auth/google/callback` |
+| `GOOGLE_CLIENT_ID` | No | — | No | Turns on *Continue with Google* together with the next variable |
+| `GOOGLE_CLIENT_SECRET` | No | — | **Yes** | Google OAuth client secret |
+| `GIPHY_API_KEY` | No | — | **Yes** | Turns on GIF search in chat |
 | `LOG_LEVEL` | No | `info` | No | `debug` \| `info` \| `warn` \| `error` |
 | `FEATURE_SPECIAL_CARDS_WAVE1` | No | `false` | No | Gate Wave 1 special cards (`v1.1+`) |
 | `FEATURE_SPECIAL_CARDS_WAVE2` | No | `false` | No | Gate Wave 2 special cards (`v1.2+`) |

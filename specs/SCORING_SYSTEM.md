@@ -39,16 +39,20 @@ Verified from live PlayLisko screenshot (2026-12-26) and **IMPLEMENTED** in `@li
 
 ## 4. Optional Risk Multiplier (**IMPLEMENTED**)
 
-- **`Risk it!`:** Once per game (declared during `CALLING`; disabled in `Battle Royale`), multiplies that round's **base** exact delta by **`2×`** or **base** miss penalty by **`4×`**. Never multiplies Room Challenge bonuses.
-- **`Secret risking`:** Hides other players' `riskingThisRound` flag, and that their once-per-game risk was used this round (`riskUsed`), until `ROUND_SCORING` / `GAME_OVER`.
+- **`Risk it!`:** Up to `riskItLimit` times per game (host setting, `1`–`10`, default `1`, `FR-047`; declared during `CALLING`; disabled in `Battle Royale`), multiplies that round's **base** exact delta by **`2×`** or **base** miss penalty by **`4×`**. Never multiplies Room Challenge bonuses.
+- **`Secret risking`:** Hides other players' `riskingThisRound` flag, and that a risk was used this round (`riskUsed`, `risksUsed`), until `ROUND_SCORING` / `GAME_OVER`.
 
-## 5. Tie-Breaker Hierarchy (`computeStandings` — `DEC-004` Locked)
+## 5. End-of-Game Superlatives (`computeSuperlatives`, `FR-051`)
+
+Display only; they never change scores. Ties share an award, and an award nobody earned is left out: **Sharpest Eye** (most exact guesses), **Agent of Chaos** (most special cards played), **Risk Taker** (most risks), **Unluckiest** (most guesses missed by one).
+
+## 6. Tie-Breaker Hierarchy (`computeStandings` — `DEC-004` Locked)
 
 1. **Primary:** Highest cumulative `score` wins.
 2. **Equal scores:** **Share the same `rank`** (`rank[i] = score[i] === score[i-1] ? rank[i-1] : i + 1`).
 3. **Display ordering within a tie:** Higher `exactBids` count first, then alphabetical `name`.
 
-## 6. Worked Scoring Examples (Unit-Test Reference Cases)
+## 7. Worked Scoring Examples (Unit-Test Reference Cases)
 
 ### Example A — Standard Exact, Zero-Bid, and Miss (Round 4)
 - **Player 1:** Bids `3`, wins `3` → `diff = 0` → `20 + 10 × 3 =` **`+50`**

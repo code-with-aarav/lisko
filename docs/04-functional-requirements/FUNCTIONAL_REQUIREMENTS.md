@@ -13,13 +13,13 @@ last_updated: "2026-12-26"
 
 # Functional Requirements
 
-> **Authoritative Source:** Single source of truth for **functional system behavior** (`FR-001`–`FR-040`). Game rules live in [GAME_RULEBOOK.md](../02-reverse-engineering/GAME_RULEBOOK.md); product intent lives in [PRD.md](../01-product-strategy/PRD.md).
+> **Authoritative Source:** Single source of truth for **functional system behavior** (`FR-001`–`FR-058`). Game rules live in [GAME_RULEBOOK.md](../02-reverse-engineering/GAME_RULEBOOK.md); product intent lives in [PRD.md](../01-product-strategy/PRD.md).
 
 ## 1. Document Purpose
 
 Specifies testable, implementation-ready functional requirements covering room lifecycle, gameplay, multiplayer sync, reconnection, edge-case defense, and post-MVP expansions.
 
-## 2. Requirements Registry (`FR-001` – `FR-040`)
+## 2. Requirements Registry (`FR-001` – `FR-058`)
 
 ### 2.1 Private Rooms & Access (`PRD-001`, `PRD-002`, `PRD-003`)
 
@@ -67,11 +67,32 @@ Specifies testable, implementation-ready functional requirements covering room l
 | **FR-025** | On WebSocket drop, server SHALL mark player `DISCONNECTED`, preserve their seat, hand, bids, and score, and notify other seated players immediately. | PROPOSED | Must | `FEAT-008`, `RECONNECTION_HANDLING.md`, `AC-008` |
 | **FR-026** | On reconnect with valid `sessionToken`, server SHALL rebind socket, mark player `CONNECTED`, cancel any pending abandon timer, and push fresh authoritative snapshot. | PROPOSED | Must | `FEAT-008`, `AC-008` |
 | **FR-027** | If Host disconnects past grace timeout (default `45 s`, configurable), server SHALL auto-promote next connected player to Host; original Host rejoins as Guest if returning later. | PROPOSED | Must | `FEAT-003`, `FR-007` |
-| **FR-028** | If a player disconnects during their turn, match SHALL remain paused on their turn (no silent auto-kick) until they reconnect, host pauses/acts, or (v1.3) optional turn timer expires. | PROPOSED | Must | `FEAT-008`, `RECONNECTION_HANDLING.md` |
+| **FR-028** | *(Superseded by `FR-046` unless the host turns bots off.)* If a player disconnects during their turn, match SHALL remain paused on their turn (no silent auto-kick) until they reconnect, host pauses/acts, or (v1.3) optional turn timer expires. | PROPOSED | Must | `FEAT-008`, `RECONNECTION_HANDLING.md` |
 | **FR-029** | Client SHALL attempt automatic WebSocket reconnection with exponential backoff + jitter and offer a manual *Reconnect Now* button. | PROPOSED | Must | `FEAT-008`, `AC-008` |
 | **FR-041** | After leaving an unfinished room, client SHALL offer to rejoin the same seat from the home page, room code screen, or room link, using the stored `sessionToken` only. | PROPOSED | Must | `FEAT-008`, `AC-019` |
 | **FR-042** | Leaving a lobby that has other players SHALL free the seat and pass host to a remaining player. | PROPOSED | Must | `FEAT-008`, `AC-020` |
 | **FR-030** | Server SHALL persist room metadata and versioned game state snapshots to PostgreSQL after every committed state transition (or batched reliably before ACK for critical transitions: round start, trick complete, match complete) so server restarts recover active matches. | PROPOSED | Must | `FEAT-011`, `AC-011` |
+
+### Owner backlog (`DEC-019`)
+
+| ID | Requirement | Label | Priority | Trace |
+|---|---|---|---|---|
+| **FR-043** | Players SHALL be able to look back at each round's tricks; the host chooses off, finished rounds (default) or all. | PROPOSED | Should | `DEC-019`, `AC-021` |
+| **FR-044** | People with the room code SHALL be able to watch and chat without ever receiving a hand, unless the host turns this off. | PROPOSED | Should | `DEC-019`, `AC-022` |
+| **FR-045** | Host SHALL be able to kick a player mid-match; the current round is dealt again and the match continues. | PROPOSED | Should | `DEC-019`, `AC-023` |
+| **FR-046** | A bot SHALL play for a player who leaves or disconnects until they return, unless the host turns this off. | PROPOSED | Should | `DEC-019`, `AC-024` |
+| **FR-047** | Host SHALL set how many times each player may use *Risk it!* per game (1–10). | PROPOSED | Should | `DEC-019`, `AC-025` |
+| **FR-048** | Signed-in players SHALL have a permanent leaderboard with clans and head-to-head rivals. | PROPOSED | Should | `DEC-019`, `AC-027` |
+| **FR-049** | Accounts SHALL support *Stay signed in*, optional Google sign-in, and clearing data stored in the browser. | PROPOSED | Should | `DEC-019`, `AC-028` |
+| **FR-050** | Client SHALL show distinct animations and sounds for special cards, trick wins, exact and missed guesses, and the last 5 seconds. | PROPOSED | Should | `DEC-019`, `AC-029` |
+| **FR-051** | The podium SHALL show superlatives and offer a text or image recap. | PROPOSED | Should | `DEC-019`, `AC-030` |
+| **FR-052** | Chat SHALL support GIFs when the server has a GIPHY key. | PROPOSED | Should | `DEC-019`, `AC-031` |
+| **FR-053** | Host SHALL be able to show a game stopwatch. | PROPOSED | Should | `DEC-019`, `AC-026` |
+| **FR-054** | Client SHALL enlarge any card on hover or long-press. | PROPOSED | Should | `DEC-019`, `AC-026` |
+| **FR-055** | Client SHALL offer hand sorting by color, trump first, or specials first. | PROPOSED | Should | `DEC-019`, `AC-026` |
+| **FR-056** | Client SHALL offer quick reaction phrases. | PROPOSED | Should | `DEC-019`, `AC-026` |
+| **FR-057** | Client SHALL support keyboard guessing and card play. | PROPOSED | Should | `DEC-019`, `AC-026` |
+| **FR-058** | The site SHALL be installable as a home-screen app (web manifest and icons). | PROPOSED | Should | `DEC-019`, `AC-032` |
 
 ### 2.5 Post-MVP Requirements (v1.1 – v2.0 Summary)
 
@@ -102,3 +123,4 @@ Specifies testable, implementation-ready functional requirements covering room l
 |---|---|---|---|
 | 0.1.0 | 2026-12-25 | Product | Initial 40 functional requirements with traceability. |
 | 0.2.0 | 2026-12-26 | Product | Locked `FR-009` to `DEC-012` deck toggles + lobby guard and `FR-011` to random trump each round (`DEC-003`, `DEC-015`). |
+| 0.3.0 | 2026-12-27 | Product | Added `FR-043`–`FR-058` from the owner backlog (`DEC-019`). |

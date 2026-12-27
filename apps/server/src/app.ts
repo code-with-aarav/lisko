@@ -1,3 +1,4 @@
+import { randomBytes } from 'node:crypto';
 import fs from 'node:fs';
 import { isIP } from 'node:net';
 import path from 'node:path';
@@ -8,14 +9,21 @@ import {
   LoginBodySchema,
   RegisterBodySchema,
   RoomCodeSchema,
+  SpectateBodySchema,
   UpdateAvatarBodySchema,
+  UpdateClanBodySchema,
+  normalizeTableOptions,
+  type ClientConfig,
   type RoomPreviewResponse,
 } from '@lisko/shared';
 import { AUTH_SESSION_TTL_MS, type AuthService } from './auth.js';
 import type { PersistenceStore } from './db.js';
+import { exchangeGoogleCode, googleAuthUrl, readIntegrations, searchGifs, type Integrations } from './integrations.js';
+import { buildLeaderboard } from './leaderboard.js';
 import type { RoomManager } from './rooms.js';
 
 const AUTH_COOKIE = 'lisko_auth';
+const OAUTH_COOKIE = 'lisko_oauth';
 const AUTH_COOKIE_MAX_AGE_SEC = Math.floor(AUTH_SESSION_TTL_MS / 1000);
 
 function parseCookies(header: string | undefined): Record<string, string> {
@@ -34,12 +42,16 @@ function parseCookies(header: string | undefined): Record<string, string> {
   return out;
 }
 
-function setAuthCookie(res: Response, token: string): void {
+/** Without `remember` the cookie has no Max-Age, so the browser drops it when it closes. */
+function setAuthCookie(res: Response, token: string, remember = true): void {
   const secure = process.env.NODE_ENV === 'production' ? '; Secure' : '';
-  res.setHeader(
-    'Set-Cookie',
-    `${AUTH_COOKIE}=${encodeURIComponent(token)}; HttpOnly; SameSite=Lax; Path=/; Max-Age=${AUTH_COOKIE_MAX_AGE_SEC}${secure}`
-  );
+  const maxAge = remember ? `; Max-Age=${AUTH_COOKIE_MAX_AGE_SEC}` : '';
+  res.append('Set-Cookie', `${AUTH_COOKIE}=${encodeURIComponent(token)}; HttpOnly; SameSite=Lax; Path=/${maxAge}${secure}`);
+}
+
+function setOauthCookie(res: Response, state: string): void {
+  const secure = process.env.NODE_ENV === 'production' ? '; Secure' : '';
+  res.append('Set-Cookie', `${OAUTH_COOKIE}=${state}; HttpOnly; SameSite=Lax; Path=/api/v1/auth/google; Max-Age=${state ? 600 : 0}${secure}`);
 }
 
 function clearAuthCookie(res: Response): void {
@@ -162,7 +174,8 @@ export function createApp(
   auth: AuthService,
   corsOrigin: string,
   staticDir?: string,
-  db?: Pick<PersistenceStore, 'ping' | 'inMemory'>
+  db?: Pick<PersistenceStore, 'ping' | 'inMemory' | 'loadResults'>,
+  integrations: Integrations = readIntegrations()
 ) {
   const failedClientLimiter = createFailedAttemptLimiter(10, 60_000);
   const failedEdgeLimiter = createFailedAttemptLimiter(10 * EDGE_LIMIT_FACTOR, 60_000);
@@ -188,7 +201,7 @@ export function createApp(
     "script-src 'self'",
     "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
     "font-src 'self' https://fonts.gstatic.com",
-    "img-src 'self' data:",
+    "img-src 'self' data: https://*.giphy.com",
     "frame-src https://www.youtube.com https://www.youtube-nocookie.com",
     `connect-src 'self' ws: wss: ${corsOrigin}`,
     "object-src 'none'",
@@ -226,6 +239,82 @@ export function createApp(
     next();
   };
 
+  const authToken = (req: Request): string | undefined => parseCookies(req.headers.cookie)[AUTH_COOKIE];
+  /** Accounts are optional, so an account lookup problem must never stop someone from playing. */
+  const seatUserId = (req: Request): Promise<string | undefined> =>
+    auth.getUserFromToken(authToken(req)).then((u) => u?.id, () => undefined);
+
+  app.get('/api/v1/config', (_req, res) => {
+    const config: ClientConfig = { googleSignIn: Boolean(integrations.google), gifs: Boolean(integrations.giphyApiKey) };
+    res.json(config);
+  });
+
+  app.get('/api/v1/gifs', createRateLimiter(30, 60_000), async (req, res) => {
+    if (!integrations.giphyApiKey) {
+      res.status(404).json({ code: 'NOT_FOUND', message: 'GIFs are not set up on this server.' });
+      return;
+    }
+    const q = typeof req.query.q === 'string' ? req.query.q.trim().slice(0, 50) : '';
+    try {
+      res.json({ gifs: await searchGifs(integrations.giphyApiKey, q, integrations.fetch) });
+    } catch (err) {
+      console.error(JSON.stringify({ event: 'gif_search_failed', error: err instanceof Error ? err.message : String(err) }));
+      res.status(502).json({ code: 'INTERNAL_ERROR', message: 'GIF search is not available right now.' });
+    }
+  });
+
+  // Signed-in only: usernames of a private group are not public (DEC-014).
+  app.get('/api/v1/leaderboard', createRateLimiter(60, 60_000), async (req, res) => {
+    const user = await auth.getUserFromToken(authToken(req));
+    if (!user) {
+      res.status(401).json({ code: 'UNAUTHORIZED', message: 'Sign in to see the leaderboard.' });
+      return;
+    }
+    const [results, users] = await Promise.all([db?.loadResults?.() ?? [], auth.listUsers()]);
+    res.json(buildLeaderboard(results, users, user.id));
+  });
+
+  app.get('/api/v1/auth/google', createRateLimiter(20, 10 * 60_000), (_req, res) => {
+    if (!integrations.google) {
+      res.status(404).json({ code: 'NOT_FOUND', message: 'Google sign-in is not set up on this server.' });
+      return;
+    }
+    const state = randomBytes(24).toString('hex');
+    setOauthCookie(res, state);
+    res.redirect(googleAuthUrl(integrations.google, state));
+  });
+
+  app.get('/api/v1/auth/google/callback', createRateLimiter(20, 10 * 60_000), async (req, res) => {
+    const expected = parseCookies(req.headers.cookie)[OAUTH_COOKIE];
+    setOauthCookie(res, '');
+    const { code, state } = req.query;
+    let session: Awaited<ReturnType<AuthService['loginWithGoogle']>> = null;
+    if (integrations.google && expected && state === expected && typeof code === 'string') {
+      try {
+        const profile = await exchangeGoogleCode(integrations.google, code, integrations.fetch);
+        if (profile) session = await auth.loginWithGoogle(profile.sub, profile.name);
+      } catch (err) {
+        console.error(JSON.stringify({ event: 'google_sign_in_failed', error: err instanceof Error ? err.message : String(err) }));
+      }
+    }
+    if (session) setAuthCookie(res, session.token);
+    res.redirect(session ? '/?signin=ok' : '/?signin=failed');
+  });
+
+  app.patch('/api/v1/auth/clan', requireSameOrigin, createRateLimiter(20, 10 * 60_000), async (req, res) => {
+    const parsed = UpdateClanBodySchema.safeParse(req.body);
+    if (!parsed.success) {
+      res.status(400).json({ code: 'INVALID_PAYLOAD', message: parsed.error.issues[0]?.message ?? 'Invalid clan name.' });
+      return;
+    }
+    const user = await auth.updateClan(authToken(req), parsed.data.clan);
+    if (!user) {
+      res.status(401).json({ code: 'UNAUTHORIZED', message: 'Not signed in.' });
+      return;
+    }
+    res.json({ user });
+  });
+
   app.get('/api/v1/health', (_req, res) => {
     res.json({ ok: true, activeRooms: rooms.activeRoomCount() });
   });
@@ -246,7 +335,7 @@ export function createApp(
       res.status(result.status).json({ code: 'INVALID_PAYLOAD', message: result.message });
       return;
     }
-    setAuthCookie(res, result.token);
+    setAuthCookie(res, result.token, parsed.data.remember ?? true);
     res.status(201).json({ user: result.user });
   });
 
@@ -261,7 +350,7 @@ export function createApp(
       res.status(result.status).json({ code: 'UNAUTHORIZED', message: result.message });
       return;
     }
-    setAuthCookie(res, result.token);
+    setAuthCookie(res, result.token, parsed.data.remember ?? true);
     res.json({ user: result.user });
   });
 
@@ -295,13 +384,13 @@ export function createApp(
   });
 
   // Note: NO GET /api/v1/rooms listing endpoint (private-only DEC-014 / DEC-018).
-  app.post('/api/v1/rooms', createRateLimiter(20, 10 * 60_000), (req, res) => {
+  app.post('/api/v1/rooms', createRateLimiter(20, 10 * 60_000), async (req, res) => {
     const parsed = CreateRoomBodySchema.safeParse(req.body ?? {});
     if (!parsed.success) {
       res.status(400).json({ code: 'INVALID_PAYLOAD', message: parsed.error.issues[0]?.message ?? 'Invalid input' });
       return;
     }
-    const created = rooms.createRoom(parsed.data.displayName, parsed.data.avatarId, getClientIp(req));
+    const created = rooms.createRoom(parsed.data.displayName, parsed.data.avatarId, getClientIp(req), await seatUserId(req));
     if (!created.ok) {
       res.status(429).json({ code: created.code, message: created.message });
       return;
@@ -336,11 +425,12 @@ export function createApp(
       maxPlayers: room.state.settings.maxPlayers,
       locked: room.state.settings.locked,
       phase: room.state.phase,
+      spectators: normalizeTableOptions(room.state.settings.tableOptions).spectators,
     };
     res.json(preview);
   });
 
-  app.post('/api/v1/rooms/:code/join', (req, res) => {
+  app.post('/api/v1/rooms/:code/join', async (req, res) => {
     if (failedJoinLimiter.isBlocked(req)) {
       res.status(429).json({ code: 'RATE_LIMITED', message: 'Too many failed join attempts. Please wait a minute.' });
       return;
@@ -357,7 +447,7 @@ export function createApp(
       res.status(400).json({ code: 'INVALID_PAYLOAD', message: bodyParsed.error.issues[0]?.message ?? 'Invalid input' });
       return;
     }
-    const joined = rooms.joinRoom(codeParsed.data, bodyParsed.data);
+    const joined = rooms.joinRoom(codeParsed.data, { ...bodyParsed.data, userId: await seatUserId(req) });
     if (!joined.ok) {
       failedJoinLimiter.recordFailure(req);
       const status = joined.code === 'ROOM_NOT_FOUND' ? 404 : 409;
@@ -365,6 +455,27 @@ export function createApp(
       return;
     }
     res.json(joined);
+  });
+
+  app.post('/api/v1/rooms/:code/spectate', createRateLimiter(30, 60_000), (req, res) => {
+    if (failedJoinLimiter.isBlocked(req)) {
+      res.status(429).json({ code: 'RATE_LIMITED', message: 'Too many failed join attempts. Please wait a minute.' });
+      return;
+    }
+    const code = RoomCodeSchema.safeParse(req.params.code);
+    const body = SpectateBodySchema.safeParse(req.body);
+    if (!code.success || !body.success) {
+      failedJoinLimiter.recordFailure(req);
+      res.status(400).json({ code: 'INVALID_PAYLOAD', message: 'Enter a 6-letter room code and a name.' });
+      return;
+    }
+    const watching = rooms.spectateRoom(code.data, body.data.displayName);
+    if (!watching.ok) {
+      failedJoinLimiter.recordFailure(req);
+      res.status(watching.code === 'ROOM_NOT_FOUND' ? 404 : 409).json({ code: watching.code, message: watching.message });
+      return;
+    }
+    res.json(watching);
   });
 
   app.all('/api/{*splat}', (_req, res) => {

@@ -3,13 +3,30 @@ import {
   getMinRequiredDeckSize,
   getTotalDeckSize,
   normalizeSpecialRules,
+  normalizeTableOptions,
   type Card,
   type GameState,
+  type HistoryRound,
+  type HistoryTrick,
   type SanitizedGameState,
   type SanitizedPileCard,
 } from '@lisko/shared';
 import { getLedSuit, isHedgehog, resolveTrick } from './resolver.js';
-import { computeStandings, getForbiddenBid, getLegalCardIds, isSquirrelActiveOnPile } from './rules.js';
+import { computeStandings, getForbiddenBid, getLegalCardIds, getRisksUsed, isSquirrelActiveOnPile } from './rules.js';
+
+/** Finished rounds are safe to show; the round in play would allow card counting, so the host decides. */
+export function getVisibleHistory(state: GameState): HistoryRound[] {
+  const access = normalizeTableOptions(state.settings.tableOptions).history;
+  if (access === 'off') return [];
+  const roundDone = state.phase === 'ROUND_SCORING' || state.phase === 'GAME_OVER';
+  return (state.history ?? []).filter((r) => access === 'live' || roundDone || r.roundNumber < state.roundNumber);
+}
+
+/** The previous trick, which everyone at the table has already seen. */
+function getLastTrick(state: GameState): HistoryTrick | null {
+  if (normalizeTableOptions(state.settings.tableOptions).history === 'off') return null;
+  return state.history?.find((r) => r.roundNumber === state.roundNumber)?.tricks.at(-1) ?? null;
+}
 
 /** Strict outbound privacy boundary: never exposes opponent hands, deck order, or hidden secrets. */
 export function projectForSeat(state: GameState, viewerPlayerId: string): SanitizedGameState {
@@ -75,6 +92,7 @@ export function projectForSeat(state: GameState, viewerPlayerId: string): Saniti
       const isMe = p.id === viewerPlayerId;
       const hideBid = !isMe && !revealBids && p.bid !== null;
       const hideRisk = !isMe && !revealRisks;
+      const risksUsed = getRisksUsed(p) - (hideRisk && p.riskingThisRound ? 1 : 0);
       return {
         id: p.id,
         name: p.name,
@@ -90,7 +108,8 @@ export function projectForSeat(state: GameState, viewerPlayerId: string): Saniti
         ...(p.lives !== undefined ? { lives: p.lives } : {}),
         ...(p.eliminated !== undefined ? { eliminated: p.eliminated } : {}),
         ...(p.team !== undefined ? { team: p.team } : {}),
-        ...(p.riskUsed !== undefined ? { riskUsed: hideRisk && p.riskingThisRound ? false : p.riskUsed } : {}),
+        ...(p.riskUsed !== undefined ? { risksUsed, riskUsed: risksUsed >= rules.riskItLimit } : {}),
+        ...(state.phase === 'GAME_OVER' ? { specialsPlayed: p.specialsPlayed ?? 0 } : {}),
         ...(p.riskingThisRound !== undefined ? { riskingThisRound: hideRisk ? false : p.riskingThisRound } : {}),
         ...(p.exactStreak !== undefined ? { exactStreak: p.exactStreak } : {}),
         ...(p.completedChallenges ? { completedChallenges: [...p.completedChallenges] } : {}),
@@ -142,5 +161,8 @@ export function projectForSeat(state: GameState, viewerPlayerId: string): Saniti
     ...(standings ? { standings } : {}),
     lastChallengeAwards: state.lastChallengeAwards ? [...state.lastChallengeAwards] : [],
     eventLog: state.eventLog.slice(-40),
+    lastTrick: getLastTrick(state),
+    ...(state.startedAt !== undefined ? { startedAt: state.startedAt } : {}),
+    ...(state.endedAt !== undefined ? { endedAt: state.endedAt } : {}),
   };
 }

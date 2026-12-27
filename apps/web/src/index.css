@@ -200,7 +200,7 @@
 .lisko-card-not-playable {
   box-shadow: 0 0 5px #f20601;
   opacity: 0.5;
-  pointer-events: none;
+  cursor: not-allowed;
 }
 
 .lisko-card-armadillo-border {
@@ -241,6 +241,103 @@
 
 .lisko-pill-winner {
   animation: jumpIn 0.45s forwards cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+/* Cards slide into the pile; the sweep to the winner is in GameTableView. */
+@keyframes cardIn {
+  0% { transform: translateY(90px) rotate(-6deg) scale(0.85); opacity: 0; }
+  100% { transform: none; opacity: 1; }
+}
+.lisko-pile-card {
+  animation: cardIn 0.28s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+/* ================= SPECIAL-CARD MOMENTS ================= */
+@keyframes fxPop {
+  0% { transform: scale(0.4); opacity: 0; }
+  18% { transform: scale(1.12); opacity: 1; }
+  30%, 80% { transform: scale(1); opacity: 1; }
+  100% { transform: scale(1.05); opacity: 0; }
+}
+@keyframes fxTint {
+  0%, 100% { opacity: 0; }
+  20%, 70% { opacity: 1; }
+}
+@keyframes fxSpin {
+  to { transform: rotate(-360deg); }
+}
+@keyframes fxHatch {
+  0%, 30% { transform: rotate(-14deg); }
+  15%, 45% { transform: rotate(14deg); }
+  70% { transform: scale(1.5); }
+  100% { transform: none; }
+}
+@keyframes fxStomp {
+  0% { transform: translateY(-60px); }
+  30% { transform: translateY(0) scale(1.2, 0.8); }
+  45%, 100% { transform: none; }
+}
+@keyframes fxSnap {
+  0% { transform: translateX(-120px) scaleX(1.4); }
+  30%, 100% { transform: none; }
+}
+.lisko-fx {
+  --fx: rgba(0, 168, 0, 0.35);
+  position: absolute;
+  inset: 0;
+  z-index: 30;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  pointer-events: none;
+}
+.lisko-fx::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: 12px;
+  background: radial-gradient(circle, var(--fx), transparent 70%);
+  animation: fxTint 1.1s ease-out both;
+}
+.lisko-fx-badge {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  padding: 16px 28px;
+  border-radius: 12px;
+  background: rgba(0, 0, 0, 0.82);
+  color: #fff;
+  text-align: center;
+  animation: fxPop 1.1s ease-out both;
+}
+.lisko-fx-icon {
+  font-size: 46px;
+  line-height: 1;
+  animation: 0.8s ease-out both;
+}
+.lisko-fx-salamander { --fx: rgba(99, 45, 120, 0.75); }
+.lisko-fx-salamander .lisko-fx-icon { animation-name: fxSpin; }
+.lisko-fx-komodo { --fx: rgba(255, 221, 0, 0.5); }
+.lisko-fx-komodo .lisko-fx-icon, .lisko-fx-t_rex .lisko-fx-icon { animation-name: fxStomp; }
+.lisko-fx-ambush { --fx: rgba(242, 6, 1, 0.55); }
+.lisko-fx-ambush .lisko-fx-icon { animation-name: fxSnap; }
+.lisko-fx-egg { --fx: rgba(255, 255, 255, 0.35); }
+.lisko-fx-golden_egg { --fx: rgba(229, 184, 46, 0.6); }
+.lisko-fx-egg .lisko-fx-icon, .lisko-fx-golden_egg .lisko-fx-icon { animation-name: fxHatch; }
+.lisko-fx-blizzard { --fx: rgba(0, 171, 255, 0.6); }
+.lisko-fx-blizzard .lisko-fx-icon { animation-name: fxSpin; }
+.lisko-fx-t_rex { --fx: rgba(254, 219, 72, 0.5); }
+
+.lisko-card-not-playable, [data-card] {
+  -webkit-touch-callout: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .lisko-pile-card, .lisko-fx-icon, .lisko-fx::before, .animate-shake, .confetti-piece { animation: none; }
+  .confetti-piece { display: none; }
+  .lisko-fx-badge { animation: none; }
 }
 
 /* ================= SEGMENTED PROGRESS ================= */

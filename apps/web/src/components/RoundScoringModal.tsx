@@ -13,24 +13,20 @@ export function RoundScoringModal({ game, standings, me, isHost, onNextRound }: 
   // Eliminated Battle Royale players have no entry for the current round.
   const roundOf = (p: SanitizedPlayer | null) => p?.roundScores.find((r) => r.roundNumber === game.roundNumber) ?? null;
   const myLastRound = roundOf(me);
-  const sittingOut = Boolean(me && !myLastRound);
+  const sittingOut = !myLastRound;
   const myHitLastRound = Boolean(myLastRound && myLastRound.delta > 0);
   const pointsEnabled = game.settings.specialRules?.pointsForChallenges ?? true;
 
   return (
-    <div
-      className={`fixed inset-0 z-50 flex items-center justify-center p-4 ${
-        myHitLastRound ? 'bg-[#00a800]/90' : 'bg-[#f20601]/90'
-      }`}
-    >
-      <div className="w-full max-w-md rounded-[8px] border border-white/25 bg-black/65 backdrop-blur-sm p-5 space-y-4 shadow-2xl">
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/75">
+      <div className="w-full max-w-md max-h-[92vh] overflow-y-auto rounded-[8px] border border-white/25 bg-[#151515] p-5 space-y-4 shadow-2xl">
         <div className="space-y-1 text-center">
           <h2 className="font-display text-xl text-white uppercase">
             Round {game.roundNumber} {sittingOut ? 'Results' : myHitLastRound ? 'Nailed!' : 'Missed!'}
           </h2>
           <p className="text-xs text-white/85 tabular">
             {sittingOut ? (
-              'You are eliminated and watching.'
+              me ? 'You are eliminated and watching.' : 'You are watching this game.'
             ) : (
               <>
                 You guessed {myLastRound?.bid ?? 0} and won {myLastRound?.tricksWon ?? 0} (

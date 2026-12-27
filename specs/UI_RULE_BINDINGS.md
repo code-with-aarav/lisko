@@ -43,7 +43,7 @@ Server sets `expiresAt = now + 30_000`. Clients tick every `500ms` to display `p
 | `card.id === leadingCardId` | Green ring + animated `LEADING` pill (`.lisko-pill-leading`, `fadeInLeading`). | `CardView.tsx` |
 | `swapMode !== null` (`Lizard Wizard`) | Pile header badge (`Dragons → Snakes` / `Snakes → Dragons`); affected Dragon/Snake cards play `.lisko-card-magic` Y-axis spin. | `App.tsx`, `CardView.tsx` |
 | `armadillo` on pile | Dashed card border (`.lisko-card-armadillo-border`). | `CardView.tsx` |
-| Illegal card in `PLAYING_TRICK` | Red glow + `opacity-50` + `pointer-events-none` (`.lisko-card-not-playable`), or shake animation + toast if tapped. | `CardView.tsx`, `App.tsx` |
+| Illegal card in `PLAYING_TRICK` | Red glow + `opacity-50` (`.lisko-card-not-playable`), shake animation + toast if tapped. | `CardView.tsx`, `App.tsx` |
 | `trumpColor` | Solid top-right badge on pile (`Red #cc1b1b`, `Blue #1041cc`, `Green #28991c`, `Yellow #f3ce00` w/ black text); `TRUMP` top pill on trump-suit cards in hand. | `CardView.tsx`, `App.tsx` |
 | `colorblindMode === true` | Shows text suit label next to rank value on every numbered card alongside geometric SVG suit emblem. | `CardView.tsx` |
 | Host disconnect (`45s` grace) | Red dot on player card; after `45s` server reassigns `isHost` and pushes fresh `game:state` (`Host` badge moves automatically). | `rooms.ts`, `App.tsx` |
@@ -51,6 +51,20 @@ Server sets `expiresAt = now + 30_000`. Clients tick every `500ms` to display `p
 | Deselected special card in lobby | Pure black & white (`grayscale opacity-50`) + unchecked white checkbox + `0x` badge; selecting enables at `1x` with stepper strictly `1..maxCount` (`−` disabled at `1`). | `DeckConfigurator.tsx` |
 | Integrated `ROOM CHAT` | Present in left sidebar for both `LOBBY` and active games with `HIDE` toggle, `Hide Logs` checkbox, emoji picker, and live `room:chat` / `room:chat_history`. | `LobbyView.tsx`, `GameTableView.tsx` |
 | `AvatarPicker` | Inside `PreferencesModal`; calls `PATCH /api/v1/auth/avatar` (when signed in) and `room:avatar` (when seated). | `PreferencesModal.tsx`, `Avatar.tsx` |
+
+### Table features (`DEC-019`)
+
+| Trigger / State | Visual Binding | Source |
+| --- | --- | --- |
+| New `eventLog` entry with `fx` | Badge, colour tint and sound for Salamander, Komodo (`+N tricks`), Crocodile, Egg, Golden Egg, Blizzard, T-Rex and Armadillo. Dragon and Hedgehog have sound only. | `useTableFx.ts`, `FxOverlay.tsx`, `sfx.ts` |
+| Trick won | Cards slide in when played; after `850 ms` the pile sweeps to the winner's seat. | `GameTableView.tsx`, `index.css` |
+| Hover `350 ms` / long-press `450 ms` on any card | Large card with its effect text. | `CardZoomLayer.tsx` |
+| `ROUND_SCORING` | Neutral dark overlay (the full-screen green/red was removed). | `RoundScoringModal.tsx` |
+| `GAME_OVER` | Superlatives, *Copy recap* (text) and *Share image* (PNG made in the browser). | `PodiumModal.tsx`, `podiumShare.ts` |
+| Keyboard | `0`–`9` guess (`1` waits `0.7s` for `10`), `←`/`→` choose a card, `Enter` plays it. Off while typing or in a dialog. | `GameTableView.tsx` |
+| Hand sort | *Color*, *Trump first*, *Specials first*; remembered in `lisko_hand_sort_v1`. | `GameTableView.tsx` |
+| My timer at `5s` or less | Tick each second. | `GameTableView.tsx`, `sfx.ts` |
+| `prefers-reduced-motion` | Slide, sweep, badge motion and confetti are off. | `index.css`, `GameTableView.tsx` |
 
 ## 4. Error-to-Toast & Action-Log Templates
 
@@ -83,5 +97,5 @@ Server sets `expiresAt = now + 30_000`. Clients tick every `500ms` to display `p
 ## 5. Audio & Communication Policy (`DEC-008`)
 
 - **No video or audio chat** (completely excluded per owner directive).
-- Optional short **Web Audio turn/win/void sound effects** (`apps/web/src/sfx.ts`), muted via Preferences.
-- Live text **Room Chat** (`room:chat`) in Lobby sidebar; GIF picker grid currently on halt awaiting owner-supplied GIF assets.
+- Optional synthesised **Web Audio sound effects** (`apps/web/src/sfx.ts`), muted via Preferences.
+- Live text **Room Chat** (`room:chat`) in Lobby sidebar; GIF search appears when the server has a `GIPHY_API_KEY` (`FR-052`).

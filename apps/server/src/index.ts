@@ -20,6 +20,7 @@ import {
 import { createApp } from './app.js';
 import { AuthService } from './auth.js';
 import { createPersistenceStore, type PersistenceStore } from './db.js';
+import { readIntegrations, type Integrations } from './integrations.js';
 import { RoomManager } from './rooms.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -51,6 +52,9 @@ export async function createGameServer(opts?: {
   hostFailoverMs?: number;
   retryBackoffsMs?: number[];
   sessionTtlMs?: number;
+  botGraceMs?: number;
+  botThinkMs?: number;
+  integrations?: Integrations;
 }) {
   const corsOrigin = opts?.corsOrigin ?? CORS_ORIGIN;
   const db = opts?.store ?? createPersistenceStore(opts?.databaseUrl ?? process.env.DATABASE_URL);
@@ -59,9 +63,11 @@ export async function createGameServer(opts?: {
   const rooms = new RoomManager(db, {
     hostFailoverMs: opts?.hostFailoverMs,
     retryBackoffsMs: opts?.retryBackoffsMs,
+    botGraceMs: opts?.botGraceMs,
+    botThinkMs: opts?.botThinkMs,
   });
   const auth = new AuthService(db.authRepo, opts?.sessionTtlMs);
-  const app = createApp(rooms, auth, corsOrigin, opts?.staticDir ?? STATIC_DIR, db);
+  const app = createApp(rooms, auth, corsOrigin, opts?.staticDir ?? STATIC_DIR, db, opts?.integrations ?? readIntegrations());
   const httpServer = http.createServer(app);
 
   const io = new Server(httpServer, {
@@ -190,8 +196,9 @@ export async function createGameServer(opts?: {
         ack?.({ ok: false, code: 'RATE_LIMITED', message: 'Too many reactions, please slow down.' });
         return;
       }
-      if (!rooms.isSeated(room, playerId)) {
-        ack?.({ ok: false, code: 'UNAUTHORIZED', message: 'You are no longer seated in this room.' });
+      const senderName = rooms.memberName(room, playerId);
+      if (senderName === null) {
+        ack?.({ ok: false, code: 'UNAUTHORIZED', message: 'You are no longer in this room.' });
         return;
       }
       const parsed = ReactionPayloadSchema.safeParse(raw);
@@ -199,14 +206,22 @@ export async function createGameServer(opts?: {
         ack?.({ ok: false, code: 'INVALID_PAYLOAD', message: 'Invalid reaction.' });
         return;
       }
-      const sender = room.state.players.find((p) => p.id === playerId);
       io.to(roomCode).emit('social:reaction', {
         id: randomUUID(),
-        senderName: sender?.name ?? 'Player',
+        senderName,
         emoji: parsed.data.emoji,
         cardId: parsed.data.cardId,
       });
       ack?.({ ok: true });
+    });
+
+    // Fetched on demand: too large to send with every state update.
+    socket.on('game:history', (_raw, ack) => {
+      if (!allow('game:history', 20, 10_000)) {
+        ack?.({ ok: false, code: 'RATE_LIMITED', message: 'Too many actions, please slow down.' });
+        return;
+      }
+      ack?.({ ok: true, rounds: rooms.history(room) });
     });
 
     socket.on('room:chat', (raw, ack) => {
@@ -219,7 +234,7 @@ export async function createGameServer(opts?: {
         ack?.({ ok: false, code: 'INVALID_PAYLOAD', message: parsed.error.issues[0]?.message ?? 'Invalid message.' });
         return;
       }
-      const appended = rooms.appendChatMessage(room, playerId, parsed.data.text);
+      const appended = rooms.appendChatMessage(room, playerId, parsed.data.text, parsed.data.gifId);
       if (!appended.ok) {
         ack?.({ ok: false, code: appended.code, message: appended.message });
         return;
