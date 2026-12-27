@@ -33,28 +33,28 @@ export function RoundScoringModal({ game, standings, me, isHost, onNextRound }: 
   const quips = exact ? QUIPS.exact : Math.abs((mine?.bid ?? 0) - (mine?.tricksWon ?? 0)) === 1 ? QUIPS.close : QUIPS.far;
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-3 bg-black/75">
-      <div className={`lisko-results w-full max-w-md max-h-[94vh] overflow-y-auto rounded-[14px] border-2 bg-[#151515] shadow-2xl ${
-        !mine ? 'border-white/25' : exact ? 'border-[#ffdd00]' : 'border-[#7d3b8f]'
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-3 bg-ink/70">
+      <div className={`lisko-results w-full max-w-md max-h-[94vh] overflow-y-auto  border-2 bg-white shadow-2xl ${
+        !mine ? 'border-ink' : exact ? 'border-ink' : 'border-ink'
       }`}>
         <div className={`px-5 pt-5 pb-4 text-center space-y-1.5 ${!mine ? '' : exact ? 'lisko-results-hit' : 'lisko-results-miss'}`}>
-          <h2 className="font-display text-[22px] leading-none text-white uppercase">
+          <h2 className="font-display text-[22px] leading-none text-ink ">
             Round {game.roundNumber} {!mine ? 'Results' : exact ? 'Nailed!' : 'Missed!'}
           </h2>
           {mine ? (
             <>
-              <div className={`lisko-results-delta font-display text-[54px] leading-none tabular ${exact ? 'text-[#ffdd00]' : 'text-[#ff9d9d]'}`}>
+              <div className={`lisko-results-delta font-display text-[54px] leading-none tabular ${exact ? 'text-ink' : 'text-ink'}`}>
                 {mine.delta > 0 ? `+${mine.delta}` : mine.delta}
               </div>
-              <p className="text-[12.5px] text-white/90 tabular">
+              <p className="text-[12.5px] text-ink/90 tabular">
                 You guessed {mine.bid} and won {mine.tricksWon}. <em>{quips[game.roundNumber % quips.length]}</em>
               </p>
             </>
           ) : (
-            <p className="text-xs text-white/85">{me ? 'You are eliminated and watching.' : 'You are watching this game.'}</p>
+            <p className="text-xs text-ink/85">{me ? 'You are eliminated and watching.' : 'You are watching this game.'}</p>
           )}
           {game.chaosTwist && (
-            <p className="inline-block rounded-full bg-black/45 px-2.5 py-1 text-[11px] font-bold text-[#ffe66d]">
+            <p className="inline-block rounded-full bg-ink/70 px-2.5 py-1 text-[11px] font-bold text-ink">
               {CHAOS_TWISTS[game.chaosTwist].icon} {CHAOS_TWISTS[game.chaosTwist].name}
             </p>
           )}
@@ -70,28 +70,28 @@ export function RoundScoringModal({ game, standings, me, isHost, onNextRound }: 
                 <div
                   key={p.id}
                   style={{ animationDelay: `${150 + i * 110}ms` }}
-                  className={`lisko-results-row flex items-center gap-2.5 rounded-[8px] border px-3 py-2 ${
-                    p.id === me?.id ? 'border-white/50 bg-white/12' : 'border-white/12 bg-white/[0.04]'
+                  className={`lisko-results-row flex items-center gap-2.5  border px-3 py-2 ${
+                    p.id === me?.id ? 'border-ink bg-ink/5' : 'border-ink bg-ink/5'
                   }`}
                 >
-                  <span className="w-5 text-center font-display text-[15px] text-white/80">{p.rank}</span>
+                  <span className="w-5 text-center font-display text-[15px] text-ink/80">{p.rank}</span>
                   <Avatar id={p.avatarId} size={32} />
                   <div className="min-w-0 flex-1">
-                    <div className="flex items-center gap-1.5 font-bold text-white">
+                    <div className="flex items-center gap-1.5 font-bold text-ink">
                       <span className="truncate">{p.name}</span>
                       {streak >= 2 && <span className="text-[11px] shrink-0" title={`${streak} exact guesses in a row`}>🔥{streak}</span>}
                       {change !== 0 && (
-                        <span className={`text-[11px] shrink-0 ${change > 0 ? 'text-[#8ef27b]' : 'text-[#ff9d9d]'}`}>
+                        <span className={`text-[11px] shrink-0 ${change > 0 ? 'text-ink' : 'text-ink'}`}>
                           {change > 0 ? '▲' : '▼'}
                           {Math.abs(change)}
                         </span>
                       )}
                     </div>
-                    <div className="text-[11px] text-white/70">{last ? `Won ${last.tricksWon} / Guess ${last.bid}` : 'Eliminated'}</div>
+                    <div className="text-[11px] text-ink/70">{last ? `Won ${last.tricksWon} / Guess ${last.bid}` : 'Eliminated'}</div>
                   </div>
                   <div className="text-right">
-                    <div className="font-display text-[17px] leading-tight text-white">{p.score}</div>
-                    <div className={`text-[11.5px] font-bold ${last && last.delta > 0 ? 'text-[#8ef27b]' : 'text-[#ff9d9d]'}`}>
+                    <div className="font-display text-[17px] leading-tight text-ink">{p.score}</div>
+                    <div className={`text-[11.5px] font-bold ${last && last.delta > 0 ? 'text-ink' : 'text-ink'}`}>
                       {last ? (last.delta >= 0 ? `+${last.delta}` : last.delta) : 0}
                     </div>
                   </div>
@@ -101,10 +101,10 @@ export function RoundScoringModal({ game, standings, me, isHost, onNextRound }: 
           </div>
 
           {game.lastChallengeAwards.length > 0 && (
-            <div className="rounded-[8px] border border-[#ffdd00]/50 bg-[#ffdd00]/15 px-3 py-2 text-xs space-y-1">
-              <div className="font-bold uppercase text-[#ffe66d]">🏅 Challenges Completed</div>
+            <div className=" border border-ink bg-[#ffdd00]/15 px-3 py-2 text-xs space-y-1">
+              <div className="font-bold text-ink">🏅 Challenges Completed</div>
               {game.lastChallengeAwards.map((a, i) => (
-                <div key={`${a.playerId}-${a.challengeId}-${i}`} className="text-white/90">
+                <div key={`${a.playerId}-${a.challengeId}-${i}`} className="text-ink/90">
                   <strong>{game.players.find((pl) => pl.id === a.playerId)?.name ?? 'Player'}</strong> — {CHALLENGE_META[a.challengeId].name}{' '}
                   {pointsEnabled && a.points > 0 ? `(+${a.points} pts)` : '(no points)'}
                 </div>
@@ -113,7 +113,7 @@ export function RoundScoringModal({ game, standings, me, isHost, onNextRound }: 
           )}
 
           {game.suddenDeath && (
-            <div className="rounded-[8px] border border-[#f20601] bg-[#f20601]/30 px-3 py-1.5 text-center text-xs font-bold uppercase text-white">
+            <div className=" border border-ink bg-hot/20 px-3 py-1.5 text-center text-xs font-bold text-ink">
               Sudden Death — eliminated players revived with 1 life!
             </div>
           )}
@@ -122,12 +122,12 @@ export function RoundScoringModal({ game, standings, me, isHost, onNextRound }: 
             <button
               type="button"
               onClick={onNextRound}
-              className="w-full rounded-[8px] bg-[#00a800] text-white hover:bg-[#00c400] font-display uppercase py-3 text-[15px] cursor-pointer transition-transform active:scale-[0.98]"
+              className="w-full bg-hot text-ink hover:bg-hot font-display py-3 text-[15px] cursor-pointer transition-transform active:scale-[0.98]"
             >
               Start Round {game.roundNumber + 1}
             </button>
           ) : (
-            <p className="text-center text-xs text-white/85">Waiting for host to start Round {game.roundNumber + 1}…</p>
+            <p className="text-center text-xs text-ink/85">Waiting for host to start Round {game.roundNumber + 1}…</p>
           )}
         </div>
       </div>

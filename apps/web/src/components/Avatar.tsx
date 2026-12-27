@@ -1,6 +1,11 @@
 import { AVATAR_IDS, type AvatarId } from '@lisko/shared';
+import { CrewImage, useCrew, useCrewMember } from '../crew/CrewContext';
 
-const AVATAR_META: Record<AvatarId, { label: string; bg: string; fg: string }> = {
+const isCrewId = (id: AvatarId) => id.startsWith('crew_');
+
+const AVATAR_META: Partial<Record<AvatarId, { label: string; bg: string; fg: string }>> & {
+  chameleon: { label: string; bg: string; fg: string };
+} = {
   chameleon: { label: 'Chameleon', bg: '#d877af', fg: '#ffffff' },
   raccoon: { label: 'Raccoon', bg: '#c66230', fg: '#ffffff' },
   unicorn: { label: 'Unicorn', bg: '#e13194', fg: '#ffffff' },
@@ -16,6 +21,8 @@ const AVATAR_META: Record<AvatarId, { label: string; bg: string; fg: string }> =
 /** Original geometric SVG animal avatars (no copied external artwork). */
 function AvatarGlyph({ id }: { id: AvatarId }) {
   switch (id) {
+    default:
+      return null;
     case 'chameleon':
       return (
         <>
@@ -118,13 +125,26 @@ export function Avatar({
   size?: number;
   className?: string;
 }) {
+  const friend = useCrewMember(id);
+  const box = `inline-flex items-center justify-center shrink-0 overflow-hidden select-none border-2 border-ink ${className}`;
+  if (friend) {
+    return (
+      <span title={friend.name} style={{ width: size, height: size, backgroundColor: friend.color }} className={box}>
+        <CrewImage photo={friend.avatar} alt="" eager className="w-full h-full object-cover object-top" />
+      </span>
+    );
+  }
+  if (isCrewId(id)) {
+    // A friend's face, seen by someone who has not said the password.
+    return (
+      <span title="A friend" style={{ width: size, height: size }} className={`${box} bg-ink text-sun font-black`}>
+        <span aria-hidden="true" style={{ fontSize: size * 0.6, lineHeight: 1 }}>?</span>
+      </span>
+    );
+  }
   const meta = AVATAR_META[id] ?? AVATAR_META.chameleon;
   return (
-    <span
-      title={meta.label}
-      style={{ width: size, height: size, backgroundColor: meta.bg, color: meta.fg }}
-      className={`inline-flex items-center justify-center rounded-[4px] shrink-0 overflow-hidden select-none border border-black/25 ${className}`}
-    >
+    <span title={meta.label} style={{ width: size, height: size, backgroundColor: meta.bg, color: meta.fg }} className={box}>
       <svg viewBox="0 0 40 40" className="w-full h-full" aria-hidden="true">
         <AvatarGlyph id={id} />
       </svg>
@@ -135,13 +155,18 @@ export function Avatar({
 export function AvatarPicker({
   value,
   onChange,
+  size = 28,
 }: {
   value: AvatarId;
   onChange: (next: AvatarId) => void;
+  size?: number;
 }) {
+  const { crew } = useCrew();
+  const names = new Map(crew?.members.map((m) => [m.id, m.name]));
+  const ids = AVATAR_IDS.filter((id) => (isCrewId(id) ? names.has(id) : true)).sort((a, b) => Number(isCrewId(b)) - Number(isCrewId(a)));
   return (
-    <div className="flex flex-wrap gap-1.5" role="radiogroup" aria-label="Choose avatar">
-      {AVATAR_IDS.map((id) => {
+    <div className="flex flex-wrap gap-1" role="radiogroup" aria-label="Choose avatar">
+      {ids.map((id) => {
         const selected = id === value;
         return (
           <button
@@ -149,13 +174,11 @@ export function AvatarPicker({
             type="button"
             role="radio"
             aria-checked={selected}
-            aria-label={AVATAR_META[id].label}
+            aria-label={names.get(id) ?? AVATAR_META[id]?.label ?? id}
             onClick={() => onChange(id)}
-            className={`rounded-[5px] p-0.5 border-2 transition-transform cursor-pointer ${
-              selected ? 'border-[#00a800] scale-105' : 'border-transparent hover:border-white/30'
-            }`}
+            className={`p-0 border-4 cursor-pointer transition-transform hover:-translate-y-1 hover:rotate-3 ${selected ? 'border-hot scale-110 z-10' : 'border-transparent'}`}
           >
-            <Avatar id={id} size={28} />
+            <Avatar id={id} size={size} />
           </button>
         );
       })}

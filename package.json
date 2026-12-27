@@ -12,7 +12,8 @@
     "lint": "eslint .",
     "test": "pnpm --filter @lisko/game-engine test && pnpm --filter @lisko/server test && pnpm --filter @lisko/web test",
     "test:e2e": "playwright test",
-    "start": "pnpm --filter @lisko/server start"
+    "start": "pnpm --filter @lisko/server start",
+    "crew:pack": "node scripts/crew/pack.mjs"
   },
   "devDependencies": {
     "@eslint/js": "^9.39.5",

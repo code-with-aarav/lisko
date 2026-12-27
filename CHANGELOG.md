@@ -15,6 +15,11 @@ All notable changes are recorded here ([Keep a Changelog](https://keepachangelog
 ## [Unreleased] — Phases 1–5 Complete (Pre-Release)
 
 ### Added
+- **Friends edition look (`DEC-021`):**
+  - *Look:* a comic style across every screen, with the Anybody font bundled instead of loaded from Google Fonts.
+  - *Home:* an animated home page with the friends, their memories, a hand to try and a full menu. It replaces the sidebar.
+  - *Avatars:* cartoon avatars of the twelve friends, kept in an encrypted vault behind a group password. Skipping the password still lets anyone play.
+  - *Play:* name, avatar, create and join on one screen.
 - **Livelier table and Chaos Rounds (`DEC-020`, `FR-059`–`FR-061`):**
   - *Chaos Rounds* (optional): a random twist every round. The new *Total Chaos* mode adds all special cards and 3 risks.
   - *Table:* a lit table, a fanned hand, art on every special card, on-target markers, exact-guess streaks, bigger effects and animated round results.

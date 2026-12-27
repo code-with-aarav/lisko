@@ -39,10 +39,10 @@ export function DeckConfigurator({ deck, isHost, onChange }: Props) {
     <div className="space-y-5">
       {/* Header */}
       <div>
-        <h3 className="font-display text-[20px] uppercase text-white leading-tight">
+        <h3 className="font-display text-[20px] text-ink leading-tight">
           Special Cards
         </h3>
-        <p className="text-[13.5px] text-[#c5c5c5] mt-1">
+        <p className="text-[13.5px] text-ink/70 mt-1">
           {isHost
             ? 'Click on the ones you want to enable for this game.'
             : 'Only the host can toggle special cards for this game.'}
@@ -51,32 +51,32 @@ export function DeckConfigurator({ deck, isHost, onChange }: Props) {
 
       {/* Fixed base cards strip (52 numbered + 4 Dragons + 4 Snakes = 60 always locked ON) */}
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
-        <div className="flex items-center justify-between rounded-[5px] border border-white/15 bg-white/[0.03] px-3 py-2 text-xs">
+        <div className="flex items-center justify-between border border-ink bg-ink/5 px-3 py-2 text-xs">
           <div>
-            <div className="font-bold text-white">4 Suits (1–13)</div>
-            <div className="text-[11px] text-[#9a9a9a]">Red · Blue · Green · Yellow</div>
+            <div className="font-bold text-ink">4 Suits (1–13)</div>
+            <div className="text-[11px] text-ink/70">Red · Blue · Green · Yellow</div>
           </div>
-          <span className="px-2 py-1 rounded-[3px] bg-white/10 text-[#d4d4d4] text-[10px] font-bold uppercase tabular">
+          <span className="px-2 py-1 bg-ink/5 text-ink/70 text-[10px] font-bold tabular">
             {NUMBERED_DECK_COUNT} Fixed
           </span>
         </div>
 
-        <div className="flex items-center justify-between rounded-[5px] border border-white/15 bg-white/[0.03] px-3 py-2 text-xs">
+        <div className="flex items-center justify-between border border-ink bg-ink/5 px-3 py-2 text-xs">
           <div>
-            <div className="font-bold text-white">Dragons</div>
-            <div className="text-[11px] text-[#9a9a9a]">Highest base card</div>
+            <div className="font-bold text-ink">Dragons</div>
+            <div className="text-[11px] text-ink/70">Highest base card</div>
           </div>
-          <span className="px-2 py-1 rounded-[3px] bg-white/10 text-[#d4d4d4] text-[10px] font-bold uppercase tabular">
+          <span className="px-2 py-1 bg-ink/5 text-ink/70 text-[10px] font-bold tabular">
             {FIXED_DRAGON_COUNT} Fixed
           </span>
         </div>
 
-        <div className="flex items-center justify-between rounded-[5px] border border-white/15 bg-white/[0.03] px-3 py-2 text-xs">
+        <div className="flex items-center justify-between border border-ink bg-ink/5 px-3 py-2 text-xs">
           <div>
-            <div className="font-bold text-white">Snakes</div>
-            <div className="text-[11px] text-[#9a9a9a]">Lowest base card</div>
+            <div className="font-bold text-ink">Snakes</div>
+            <div className="text-[11px] text-ink/70">Lowest base card</div>
           </div>
-          <span className="px-2 py-1 rounded-[3px] bg-white/10 text-[#d4d4d4] text-[10px] font-bold uppercase tabular">
+          <span className="px-2 py-1 bg-ink/5 text-ink/70 text-[10px] font-bold tabular">
             {FIXED_SNAKE_COUNT} Fixed
           </span>
         </div>
@@ -99,10 +99,10 @@ export function DeckConfigurator({ deck, isHost, onChange }: Props) {
                 }`}
               >
                 <span
-                  className={`absolute -top-2 right-0 z-10 px-1.5 py-0.5 rounded-[3px] text-[10.5px] font-bold tabular leading-none shadow ${
+                  className={`absolute -top-2 right-0 z-10 px-1.5 py-0.5  text-[10.5px] font-bold tabular leading-none shadow ${
                     cfg.enabled
-                      ? 'bg-[#00a800] text-white'
-                      : 'bg-black/85 border border-white/25 text-[#d4d4d4]'
+                      ? 'bg-hot text-ink'
+                      : 'bg-ink/70 border border-ink text-ink/70'
                   }`}
                 >
                   {displayCount}x
@@ -125,36 +125,36 @@ export function DeckConfigurator({ deck, isHost, onChange }: Props) {
                   isHost ? 'cursor-pointer' : 'cursor-default'
                 }`}
               >
-                <span className={`pref-check ${cfg.enabled ? 'bg-[#00a800]' : 'bg-white'}`}>
+                <span className={`pref-check ${cfg.enabled ? 'bg-hot' : 'bg-white'}`}>
                   {cfg.enabled && (
                     <svg width="10" height="10" viewBox="0 0 12 12" fill="none" stroke="#fff" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
                       <polyline points="2 6.5 4.8 9.2 10 3" />
                     </svg>
                   )}
                 </span>
-                <span className={`text-[12.5px] font-bold leading-tight truncate ${cfg.enabled ? 'text-white' : 'text-[#9e9e9e]'}`}>
+                <span className={`text-[12.5px] font-bold leading-tight truncate ${cfg.enabled ? 'text-white' : 'text-ink/70'}`}>
                   {meta.name}
                 </span>
               </button>
 
               {/* Host count stepper capped strictly to 1..maxCount (hidden when max is 1) */}
               {isHost && cfg.enabled && maxCount > 1 && (
-                <div className="inline-flex items-center self-start rounded-[3px] border border-white/20 bg-black/50 text-[11px] tabular">
+                <div className="inline-flex items-center self-start border border-ink bg-ink/70 text-[11px] tabular">
                   <button
                     type="button"
                     disabled={displayCount <= 1}
                     onClick={() => setSpecial(id, { enabled: true, count: Math.max(1, displayCount - 1) })}
-                    className="px-1.5 py-0.5 text-[#d4d4d4] hover:text-white disabled:opacity-35 disabled:cursor-not-allowed cursor-pointer"
+                    className="px-1.5 py-0.5 text-ink/70 hover:text-ink disabled:opacity-35 disabled:cursor-not-allowed cursor-pointer"
                     aria-label={`Decrease ${meta.name} count`}
                   >
                     −
                   </button>
-                  <span className="px-1.5 font-bold text-white min-w-[18px] text-center">{displayCount}</span>
+                  <span className="px-1.5 font-bold text-ink min-w-[18px] text-center">{displayCount}</span>
                   <button
                     type="button"
                     disabled={displayCount >= maxCount}
                     onClick={() => setSpecial(id, { enabled: true, count: Math.min(maxCount, displayCount + 1) })}
-                    className="px-1.5 py-0.5 text-[#d4d4d4] hover:text-white disabled:opacity-35 disabled:cursor-not-allowed cursor-pointer"
+                    className="px-1.5 py-0.5 text-ink/70 hover:text-ink disabled:opacity-35 disabled:cursor-not-allowed cursor-pointer"
                     aria-label={`Increase ${meta.name} count`}
                   >
                     +
@@ -163,7 +163,7 @@ export function DeckConfigurator({ deck, isHost, onChange }: Props) {
               )}
 
               {/* Summary description */}
-              <p className="text-[11px] leading-snug text-[#b5b5b5]">
+              <p className="text-[11px] leading-snug text-ink/70">
                 {meta.summary}
               </p>
             </div>
