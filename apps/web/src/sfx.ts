@@ -81,9 +81,9 @@ export function playFx(fx: TableFx, muted: boolean): void {
 /** Short lines the group quotes at each other, read out by the browser's own voice. */
 const LINES: Partial<Record<SoundId, string[]>> = {
   win: ['Jalwa hai!', 'Ek number!', 'Bole toh jhakaas!'],
-  exact: ['Mogambo khush hua!', 'All is well!', 'Kya baat hai!', "How's the josh? High sir!"],
-  miss: ['Moye moye.', 'Arre yaar!', 'Control Uday, control.', 'Ye kya ho gaya?'],
-  victory: ['Jhukega nahi!', 'Don ko pakadna mushkil hi nahi, namumkin hai.', 'Apna time aa gaya!'],
+  exact: ['Mogambo khush hua!', 'All is well!', 'Kya baat hai!', "How's the josh? High sir!", 'Bahut hard!', 'Ek dum jhakaas!'],
+  miss: ['Moye moye.', 'Arre yaar!', 'Control Uday, control.', 'Ye kya ho gaya?', 'Mujhe ghar jaana hai.'],
+  victory: ['Jhukega nahi!', 'Don ko pakadna mushkil hi nahi, namumkin hai.', 'Apna time aa gaya!', 'Miracle, miracle!', 'Flower nahi, fire hai main.'],
   defeat: ['Ye dukh kaahe khatam nahi hota?', 'Haar kar jeetne wale ko baazigar kehte hain.', 'Koi na. Agli baar.'],
   void: ['Aayein?', 'Ye kya bawasir bana diye ho?', 'Sab barbaad!'],
   dragon: ['Rishtey mein toh hum tumhare baap lagte hain.', 'Dragon aa gaya!'],
