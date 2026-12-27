@@ -41,6 +41,11 @@ const SOUNDS = {
   trump_storm: [[300, 900, 0, 0.3, 0.05, 'triangle'], [900, 350, 0.25, 0.35, 0.05, 'triangle']],
   chaos: [[196, 392, 0, 0.12, 0.06, 'square'], [392, 784, 0.12, 0.12, 0.05, 'square'], [784, 1568, 0.24, 0.4, 0.05]],
   armadillo: [[300, 600, 0, 0.1, 0.045, 'triangle'], [300, 600, 0.12, 0.1, 0.045, 'triangle']],
+  start: [[262, 262, 0, 0.1, 0.05], [392, 392, 0.1, 0.1, 0.05], [523, 1047, 0.2, 0.3, 0.055]],
+  slow: [[880, 880, 0, 0.08, 0.04, 'square'], [880, 880, 0.14, 0.08, 0.04, 'square'], [880, 880, 0.28, 0.08, 0.04, 'square']],
+  risk: [[200, 800, 0, 0.35, 0.05, 'sawtooth'], [800, 1200, 0.3, 0.2, 0.04]],
+  kicked: [[500, 90, 0, 0.45, 0.07, 'square']],
+  last: [[330, 311, 0, 0.3, 0.045, 'triangle'], [294, 262, 0.3, 0.3, 0.045, 'triangle'], [220, 110, 0.6, 0.8, 0.05, 'triangle']],
 } satisfies Record<string, Note[]>;
 
 export type SoundId = keyof typeof SOUNDS;
@@ -89,6 +94,11 @@ const LINES: Partial<Record<SoundId, string[]>> = {
   blizzard: ['Thanda thanda, cool cool.', 'Sab ke patte gaye!'],
   golden_egg: ['Paisa hi paisa hoga!', 'Pachees din mein paisa double!'],
   chaos: ['Ab maza aayega na bhidu!', 'Tension lene ka nahi, dene ka.'],
+  start: ['Kaun hai ye log? Kahan se aate hain?', 'Picture abhi shuru hui hai, mere dost.'],
+  slow: ['Jaldi bol, kal subah Panvel nikalna hai.', 'Tareekh pe tareekh, tareekh pe tareekh!'],
+  risk: ['Ek baar jo maine commitment kar di, phir main apne aap ki bhi nahi sunta.', 'Risk hai toh ishq hai.'],
+  kicked: ['Nikal. Pehli fursat mein nikal.'],
+  last: ['Kya gunda banega re tu?', 'Itna sannata kyun hai, bhai?', 'Mujhe ghar jaana hai.'],
 };
 /** How often a moment speaks. Anything not listed always does. */
 const CHANCE: Partial<Record<SoundId, number>> = { win: 0.35 };

@@ -196,6 +196,8 @@ export function App() {
 
   const lastTurnRef = useRef<string | null>(null);
   const lastResultRef = useRef<string | null>(null);
+  const lastStartRef = useRef<string | number | null>(null);
+  const riskCountRef = useRef({ key: '', count: 0 });
   const toastTimer = useRef<number | null>(null);
   const copiedNoticeTimer = useRef<number | null>(null);
 
@@ -227,11 +229,12 @@ export function App() {
   // Kicked, or the server no longer knows this seat: there is nothing to rejoin.
   const handleSessionInvalid = useCallback(() => {
     if (session) forgetSeat(session.roomCode);
+    if (session && game) playTone('kicked', muted);
     if (rejoinSeat?.roomCode === session?.roomCode) updateRejoinSeat(null);
     clearSession();
     // Otherwise a reload would follow the room link and join again on its own.
     window.history.replaceState({}, '', '/');
-  }, [rejoinSeat, session, updateRejoinSeat, clearSession]);
+  }, [rejoinSeat, session, updateRejoinSeat, clearSession]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const handleChatSound = useCallback(() => playTone('chat', muted), [muted]);
 
@@ -536,6 +539,16 @@ export function App() {
     const resultKey = `${game.startedAt}:${game.roundNumber}:${game.phase}`;
     const newResult = lastResultRef.current !== resultKey;
     lastResultRef.current = resultKey;
+    // The first deal of a match.
+    if (game.phase !== 'LOBBY' && game.startedAt && lastStartRef.current !== game.startedAt) {
+      if (lastStartRef.current !== null || game.roundNumber === 1) playTone('start', muted);
+      lastStartRef.current = game.startedAt;
+    }
+    // Someone has just staked their round on Risk it!
+    const riskKey = `${game.startedAt}:${game.roundNumber}`;
+    const risking = game.players.filter((p) => p.riskingThisRound).length;
+    if (riskCountRef.current.key === riskKey && risking > riskCountRef.current.count) playTone('risk', muted);
+    riskCountRef.current = { key: riskKey, count: risking };
     if (game.phase === 'TRICK_RESOLUTION' && game.lastTrickResult) {
       if (newResult) playTone(game.lastTrickResult.voided ? 'void' : 'win', muted);
     } else if (game.phase === 'ROUND_SCORING') {
@@ -549,7 +562,8 @@ export function App() {
       const team = game.players.find((p) => p.id === game.myId)?.team;
       const won = game.winningTeam ? game.winningTeam === team : mine?.rank === 1;
       if (newResult && mine) {
-        playTone(won ? 'victory' : 'defeat', muted);
+        const last = !game.winningTeam && game.players.length > 2 && mine.rank === Math.max(...(game.standings ?? []).map((st) => st.rank));
+        playTone(won ? 'victory' : last ? 'last' : 'defeat', muted);
         if (won) triggerConfetti();
       }
     } else if (game.turnPlayerId === game.myId && lastTurnRef.current !== game.myId && (game.phase === 'CALLING' || game.phase === 'PLAYING_TRICK')) {
@@ -557,6 +571,14 @@ export function App() {
     }
     lastTurnRef.current = game.turnPlayerId;
   }, [game?.phase, game?.turnPlayerId, game?.stateVersion, muted, triggerConfetti]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // Nudge whoever sits on their turn for too long.
+  const myTurn = Boolean(game && game.turnPlayerId === game.myId && (game.phase === 'CALLING' || game.phase === 'PLAYING_TRICK'));
+  useEffect(() => {
+    if (!myTurn) return;
+    const nudge = window.setTimeout(() => playTone('slow', muted), 20_000);
+    return () => window.clearTimeout(nudge);
+  }, [myTurn, game?.stateVersion, muted]);
 
   const handleCreateRoom = async () => {
     setError(null);
