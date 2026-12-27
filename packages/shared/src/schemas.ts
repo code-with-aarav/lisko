@@ -86,6 +86,7 @@ export const SpecialRulesSettingsSchema = z.object({
   teams: z.boolean(),
   twister: z.boolean(),
   untilTheBitterEnd: z.boolean(),
+  chaosRounds: z.boolean().optional(),
 });
 
 export const TableOptionsSchema = z.object({

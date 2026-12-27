@@ -43,7 +43,11 @@ export interface SpecialRulesSettings {
   teams: boolean;
   twister: boolean;
   untilTheBitterEnd: boolean;
+  chaosRounds?: boolean; // default false (DEC-020)
 }
+
+/** One random twist per round when Chaos Rounds is on (DEC-020). */
+export type ChaosTwist = 'double_points' | 'upside_down' | 'no_trump' | 'trump_storm' | 'jackpot';
 
 /** Who may look back at played cards: nobody, finished rounds only, or the current round too. */
 export type HistoryAccess = 'off' | 'finished' | 'live';
@@ -204,6 +208,7 @@ export type TableFx =
   | 'blizzard'
   | 't_rex'
   | 'armadillo'
+  | 'trump_storm'
   | 'special';
 
 export interface MatchEventLogEntry {
@@ -253,6 +258,9 @@ export interface GameState {
   lastTrickResult: TrickResult | null;
   maxRounds?: number;
   suddenDeath?: boolean;
+  chaosTwist?: ChaosTwist | null;
+  /** Trump Storm's upcoming trumps. Server-only: players must not see what is next. */
+  trumpQueue?: Suit[];
   lastChallengeAwards?: ChallengeAward[];
   eventLog: MatchEventLogEntry[];
   nextIdCounter: number;
@@ -345,6 +353,7 @@ export interface SanitizedGameState {
   lastTrickResult: TrickResult | null;
   maxRounds: number;
   suddenDeath: boolean;
+  chaosTwist?: ChaosTwist | null;
   teamScores?: { A: number; B: number };
   winningTeam?: 'A' | 'B' | 'TIE' | null;
   standings?: StandingEntry[];

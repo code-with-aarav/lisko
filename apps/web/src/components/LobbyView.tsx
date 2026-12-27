@@ -20,7 +20,7 @@ import { UsedDeckPreview } from './UsedDeckPreview';
 export type { RoomChatMessage };
 
 type LobbyTab = 'setup' | 'tips' | 'challenges';
-type ModeCardId = 'default' | 'beginner' | 'battle_royale' | 'teams' | 'insanity' | 'custom';
+type ModeCardId = 'default' | 'beginner' | 'battle_royale' | 'teams' | 'insanity' | 'chaos' | 'custom';
 
 interface LobbyViewProps {
   game: SanitizedGameState;
@@ -66,6 +66,8 @@ function detectModeCard(settings: RoomSettings, customOpen: boolean): ModeCardId
   const rules = normalizeSpecialRules(settings.specialRules, settings.mode);
   if (rules.battleRoyale) return 'battle_royale';
   if (rules.teams) return 'teams';
+  if (rules.chaosRounds && allSpecialsEnabled(settings.deck)) return 'chaos';
+  if (rules.chaosRounds) return 'custom';
   if (allSpecialsEnabled(settings.deck)) return 'insanity';
   if (settings.mode === 'beginner' && !hasAnySpecialEnabled(settings.deck)) return 'beginner';
   if (settings.mode === 'classic' && !hasAnySpecialEnabled(settings.deck)) return 'default';
@@ -142,7 +144,8 @@ export function LobbyView({
   ].sort((a, b) => a.timestamp - b.timestamp);
 
   useEffect(() => {
-    feedEndRef.current?.scrollIntoView({ behavior: 'smooth' });
+    const feed = feedEndRef.current?.parentElement;
+    if (feed) feed.scrollTop = feed.scrollHeight;
   }, [feedItems.length, chatHidden]);
 
   const updateRules = (patch: Partial<SpecialRulesSettings>) => {
@@ -187,6 +190,13 @@ export function LobbyView({
         mode: 'classic',
         deck: buildAllSpecialsDeck(),
         specialRules: normalizeSpecialRules({ riskIt: true }, 'classic'),
+      });
+    } else if (id === 'chaos') {
+      onUpdateSettings({
+        ...game.settings,
+        mode: 'classic',
+        deck: buildAllSpecialsDeck(),
+        specialRules: normalizeSpecialRules({ riskIt: true, riskItLimit: 3, chaosRounds: true }, 'classic'),
       });
     }
   };
@@ -266,6 +276,13 @@ export function LobbyView({
       ),
     },
     {
+      id: 'chaos',
+      title: 'Total Chaos',
+      prefix: 'Unhinged',
+      subtitle: '— A random twist every round, all 18 special cards, and 3 risks each.',
+      icon: <span aria-hidden="true" className="text-[14px] leading-none">🎰</span>,
+    },
+    {
       id: 'custom',
       title: 'Custom',
       subtitle: 'Fully customize your own game with special cards and rules.',
@@ -279,10 +296,10 @@ export function LobbyView({
   ];
 
   return (
-    <div className="min-h-screen grid grid-cols-1 lg:grid-cols-[380px_1fr] xl:grid-cols-[410px_1fr] bg-[#151515] text-white">
+    <div className="min-h-screen grid grid-cols-1 content-start lg:content-stretch lg:grid-cols-[380px_1fr] xl:grid-cols-[410px_1fr] bg-[#151515] text-white">
       {/* LEFT SIDEBAR: PRIVATE ROOM + PLAYERS + ACTIONS + CHAT */}
-      <aside className="bg-[#0e0e0e] border-b lg:border-b-0 lg:border-r border-white/10 flex flex-col justify-between lg:h-screen lg:sticky lg:top-0">
-        <div className="p-5 space-y-5 overflow-y-auto">
+      <aside className="contents bg-[#0e0e0e] lg:border-r border-white/10 lg:flex flex-col justify-between lg:h-screen lg:sticky lg:top-0">
+        <div className="order-1 p-5 max-lg:pt-11 space-y-5 lg:overflow-y-auto">
           <div ref={menuRef} className="relative flex items-center gap-3">
             <button
               type="button"
@@ -513,7 +530,7 @@ export function LobbyView({
         </div>
 
         {/* Bottom Section: Room Chat */}
-        <div className="px-5 pb-4 pt-2 border-t border-white/10 space-y-2.5">
+        <div className="order-3 px-5 pb-4 pt-2 border-t border-white/10 space-y-2.5">
           <div className="flex items-center gap-1">
             <button
               type="button"
@@ -617,7 +634,7 @@ export function LobbyView({
       </aside>
 
       {/* RIGHT STAGE */}
-      <main className="p-6 sm:p-10 pt-14 lg:pt-8 space-y-8 overflow-y-auto">
+      <main className="order-2 min-w-0 p-5 sm:p-10 lg:pt-8 space-y-8 lg:overflow-y-auto">
         <nav className="inline-flex flex-wrap items-center rounded-[4px] bg-white/[0.1] p-0.5 gap-0.5">
           {([
             { id: 'setup', label: 'Game Setup' },

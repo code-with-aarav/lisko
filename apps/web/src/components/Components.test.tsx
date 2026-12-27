@@ -8,11 +8,13 @@ import {
   type SanitizedGameState,
 } from '@lisko/shared';
 import { recapText } from '../podiumShare';
+import { ChaosReveal } from './ChaosReveal';
 import { CardZoomLayer } from './CardZoomLayer';
 import { CardView } from './CardView';
 import { GameTableView, sortHand } from './GameTableView';
 import { DeckConfigurator } from './DeckConfigurator';
 import { LobbyView } from './LobbyView';
+import { exactStreak, targetState } from './playerStatus';
 import { PodiumModal } from './PodiumModal';
 import { PreferencesModal } from './PreferencesModal';
 import { RoundScoringModal } from './RoundScoringModal';
@@ -439,5 +441,61 @@ describe('Table features (FR-050 to FR-058)', () => {
       awards: [{ id: 'risk_taker', title: 'Risk Taker', names: ['Alice', 'Dan'], detail: '2 risks' }],
     });
     expect(text).toBe('🦎 Lisko — Alice won\n🥇 Alice: 90 pts (7/10 exact)\n#4 Dan: -5 pts (1/10 exact)\n\n🏅 Risk Taker: Alice & Dan (2 risks)\n\n⏱ 1:02:05');
+  });
+
+  it('shows where players stand against their guess, but never a hidden one (FR-060)', () => {
+    expect(targetState({ bid: 2, tricksWon: 2 })).toEqual({ kind: 'on' });
+    expect(targetState({ bid: 2, tricksWon: 0 })).toEqual({ kind: 'need', count: 2 });
+    expect(targetState({ bid: 0, tricksWon: 3 })).toEqual({ kind: 'over', by: 3 });
+    expect(targetState({ bid: null, tricksWon: 0 })).toBeNull();
+    expect(targetState({ bid: 1, bidHidden: true, tricksWon: 0 })).toBeNull();
+    const round = (bid: number, tricksWon: number) => ({ roundNumber: 1, bid, tricksWon, delta: 0, cumulative: 0 });
+    expect(exactStreak([round(1, 1), round(0, 1), round(2, 2), round(0, 0)])).toBe(2);
+    expect(exactStreak([])).toBe(0);
+  });
+
+  it('reveals the round twist once, then leaves a banner (FR-059)', () => {
+    const game = withHand(1, { phase: 'CALLING', chaosTwist: 'jackpot', trumpColor: null });
+    const reveal = render(<ChaosReveal game={game} muted />);
+    act(() => void vi.advanceTimersByTime(1200));
+    expect(screen.getByRole('status').textContent).toContain('Jackpot');
+    act(() => void vi.advanceTimersByTime(2500));
+    reveal.rerender(<ChaosReveal game={{ ...game, stateVersion: 9 }} muted />);
+    act(() => void vi.advanceTimersByTime(1200));
+    expect(screen.queryByRole('status')).toBeNull();
+    reveal.unmount();
+    table(game);
+    expect(screen.getByText('Jackpot.')).toBeTruthy();
+    expect(screen.getByText('No trump')).toBeTruthy();
+  });
+
+  it('Total Chaos turns on every special card and Chaos Rounds', () => {
+    const onUpdateSettings = vi.fn();
+    const game = makeGame();
+    render(
+      <LobbyView
+        game={game}
+        connected
+        isHost
+        chatMessages={[]}
+        copiedCode={false}
+        copiedLink={false}
+        onCopyCode={vi.fn()}
+        onCopyLink={vi.fn()}
+        onLeave={vi.fn()}
+        onKick={vi.fn()}
+        onUpdateSettings={onUpdateSettings}
+        onSetTeam={vi.fn()}
+        onStartGame={vi.fn()}
+        onSendChat={vi.fn()}
+        onOpenRules={vi.fn()}
+        onOpenPreferences={vi.fn()}
+        onChangeNickname={vi.fn()}
+      />
+    );
+    fireEvent.click(screen.getByText('Total Chaos'));
+    const next = onUpdateSettings.mock.calls[0]![0] as RoomSettings;
+    expect(next.specialRules).toMatchObject({ chaosRounds: true, riskIt: true, riskItLimit: 3 });
+    expect(Object.values(next.deck.specials).every((c) => c.enabled)).toBe(true);
   });
 });

@@ -1,4 +1,5 @@
 import {
+  CHAOS_TWISTS,
   MAX_RISK_IT_LIMIT,
   normalizeTableOptions,
   type HistoryAccess,
@@ -267,6 +268,15 @@ export function LobbySpecialRules({
           label="Secret risking"
           description="Hides risks from other players until the round ends."
           onToggle={() => onUpdateRules({ secretRisking: !rules.secretRisking })}
+        />
+
+        <RuleCheckbox
+          checked={rules.chaosRounds ?? false}
+          disabled={!isHost}
+          label="Chaos Rounds"
+          badge="New"
+          description={`Every round draws a random twist: ${Object.values(CHAOS_TWISTS).map((t) => t.name).join(', ')}.`}
+          onToggle={() => onUpdateRules({ chaosRounds: !rules.chaosRounds })}
         />
 
         <RuleCheckbox

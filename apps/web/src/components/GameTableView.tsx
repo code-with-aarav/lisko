@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   CHALLENGE_IDS,
   CHALLENGE_META,
+  CHAOS_TWISTS,
   MAX_ROUNDS,
   QUICK_PHRASES,
   REACTION_EMOJIS,
@@ -23,15 +24,22 @@ import { playTone } from '../sfx';
 import { Avatar } from './Avatar';
 import { CardView, SUIT_STYLE, SuitEmblem, describeCard } from './CardView';
 import { ChatLine, GifButton } from './ChatExtras';
-import { FxOverlay } from './FxOverlay';
+import { ChaosReveal } from './ChaosReveal';
+import { FxOverlay, SHAKES } from './FxOverlay';
 import { HelperTable } from './HelperTable';
 import { HistoryPanel, TrickSummary } from './HistoryViews';
 import { PodiumModal } from './PodiumModal';
+import { exactStreak, targetState } from './playerStatus';
 import { RoundScoringModal } from './RoundScoringModal';
 import { Stopwatch } from './Stopwatch';
 
 const QUICK_EMOJIS = ['😄', '🔥', '😂', '😱', '👏', '💀', '🦎', '🎉'] as const;
 const SUIT_ORDER: Record<Suit, number> = { red: 0, blue: 1, green: 2, yellow: 3 };
+
+/** Light the table in the trump color. */
+const TRUMP_GLOW: Record<Suit, string> = { red: '#a01818', blue: '#1b46b8', green: '#1f7a18', yellow: '#9a7f00' };
+/** Cards land slightly askew, like a real pile. */
+const TILT = [-5, 4, -2, 6, -4, 3];
 
 const TRUMP_PILL_CLASS: Record<Suit, string> = {
   red: 'bg-[#d92626] text-white',
@@ -246,7 +254,8 @@ export function GameTableView({
   );
 
   useEffect(() => {
-    feedEndRef.current?.scrollIntoView({ behavior: 'smooth' });
+    const feed = feedEndRef.current?.parentElement;
+    if (feed) feed.scrollTop = feed.scrollHeight;
   }, [feedItems.length, chatHidden]);
 
   const handleCardClick = (card: Card) => {
@@ -394,10 +403,10 @@ export function GameTableView({
 
   return (
     <>
-      <div className="min-h-screen grid grid-cols-1 lg:grid-cols-[360px_1fr] xl:grid-cols-[390px_1fr] bg-[#151515] text-white">
+      <div className="min-h-screen grid grid-cols-1 content-start lg:content-stretch lg:grid-cols-[360px_1fr] xl:grid-cols-[390px_1fr] bg-[#151515] text-white">
         {/* LEFT SIDEBAR: ROUND + PLAYERS + ROOM CHALLENGES + ROOM CHAT */}
-        <aside className="bg-[#0e0e0e] border-b lg:border-b-0 lg:border-r border-white/10 flex flex-col justify-between lg:h-screen lg:sticky lg:top-0">
-          <div className="p-5 space-y-4 overflow-y-auto">
+        <aside className="contents bg-[#0e0e0e] lg:border-r border-white/10 lg:flex flex-col justify-between lg:h-screen lg:sticky lg:top-0">
+          <div className="relative order-1 p-3 lg:p-5 space-y-3 lg:space-y-4 lg:overflow-y-auto">
             {/* Header */}
             <div ref={menuRef} className="relative flex items-center gap-3">
               <button
@@ -517,39 +526,43 @@ export function GameTableView({
             )}
 
             {/* Player Cards */}
-            <div className="space-y-1.5">
+            <div className="grid grid-cols-2 lg:grid-cols-1 gap-1.5">
               {game.players.map((p) => {
+                const target = game.phase === 'CALLING' ? null : targetState(p);
+                const streak = exactStreak(p.roundScores);
                 const isTurn = game.turnPlayerId === p.id && (game.phase === 'CALLING' || game.phase === 'PLAYING_TRICK');
                 const isMe = p.id === game.myId;
                 const isStarter = game.roundStarterPlayerId === p.id;
                 return (
-                  <div key={p.id} className={`relative ${isStarter ? 'pt-3' : ''}`}>
-                    {isStarter && (
-                      <span
-                        title="Starting player this round"
-                        className="absolute top-0 left-[66px] text-[10px] leading-none text-[#d4d4d4]"
-                      >
-                        ⚑
-                      </span>
-                    )}
+                  <div key={p.id} className="relative min-w-0">
                     <div
                       data-seat={p.id}
-                      className={`flex items-center gap-2.5 rounded-[4px] border px-2.5 py-1.5 transition-colors ${
+                      className={`h-full flex items-center gap-2 lg:gap-2.5 rounded-[8px] border px-2 lg:px-2.5 py-1.5 transition-colors ${
                         p.eliminated
                           ? 'border-white/10 bg-white/[0.02] opacity-45 grayscale'
                           : isTurn
-                            ? 'border-[#00a800] bg-[#00a800]/12'
+                            ? 'border-[#00c400] bg-[#00a800]/20 lisko-turn'
                             : 'border-white/15 bg-white/[0.04]'
                       }`}
                     >
-                      <Avatar id={p.avatarId} size={46} className="rounded-[4px]" />
+                      <Avatar id={p.avatarId} size={38} className="rounded-[8px] max-sm:hidden" />
                       <div className="min-w-0 flex-1 space-y-0.5">
                         <div className="flex items-center justify-between gap-2">
                           <div className="flex items-center gap-1.5 min-w-0">
                             <span className="font-bold text-[13.5px] text-white truncate">{p.name}</span>
                             {isMe && (
-                              <span className="px-1.5 py-0.5 rounded-[3px] bg-white/15 text-[#d4d4d4] text-[10.5px] font-bold leading-none shrink-0">
+                              <span className="hidden sm:inline px-1.5 py-0.5 rounded-[3px] bg-white/15 text-[#d4d4d4] text-[10.5px] font-bold leading-none shrink-0">
                                 You
+                              </span>
+                            )}
+                            {isStarter && (
+                              <span title="Starting player this round" className="text-[10px] leading-none text-[#d4d4d4] shrink-0">
+                                ⚑
+                              </span>
+                            )}
+                            {streak >= 2 && (
+                              <span title={`${streak} exact guesses in a row`} className="text-[11px] font-bold leading-none shrink-0">
+                                🔥{streak}
                               </span>
                             )}
                             {p.team && (
@@ -576,13 +589,13 @@ export function GameTableView({
                               ? p.eliminated
                                 ? 'OUT'
                                 : '♥'.repeat(Math.max(0, p.lives ?? 0))
-                              : `Score: ${p.score}`}
+                              : <><span className="hidden lg:inline">Score: </span>{p.score}</>}
                           </span>
                         </div>
 
                         <div className="flex items-center justify-between gap-2 text-[11px] tabular">
                           {p.bid !== null || p.bidHidden ? (
-                            <span className="text-[#b5b5b5]">
+                            <span className="text-[#b5b5b5] whitespace-nowrap">
                               Won <strong className="text-white">{p.tricksWon}</strong> / Guess{' '}
                               <strong className="text-white">{p.bidHidden ? '?' : p.bid}</strong>
                             </span>
@@ -595,15 +608,24 @@ export function GameTableView({
                             <span className="px-2 py-0.5 rounded-[3px] bg-[#00a800] text-white text-[11px] font-bold lowercase leading-tight">
                               {game.phase === 'CALLING' ? 'guessing' : 'playing'}
                             </span>
+                          ) : target ? (
+                            <span
+                              className={`px-1.5 py-0.5 rounded-full text-[10px] font-bold uppercase leading-tight whitespace-nowrap ${
+                                target.kind === 'on' ? 'bg-[#8ef27b] text-black' : target.kind === 'over' ? 'bg-[#f20601] text-white' : 'bg-white/12 text-white'
+                              }`}
+                            >
+                              {target.kind === 'on' ? 'On target' : target.kind === 'over' ? `Over by ${target.by}` : `Needs ${target.count}`}
+                            </span>
                           ) : null}
                           {isHost && !isMe && !activeRules.teams && (
                             <button
                               type="button"
                               aria-label={`Kick ${p.name}`}
                               onClick={() => setKickTarget(p)}
-                              className="text-[11px] font-semibold text-rose-400 hover:text-rose-300 cursor-pointer bg-transparent border-0 p-0"
+                              title={`Kick ${p.name}`}
+                              className="px-1 text-[13px] leading-none text-white/35 hover:text-rose-400 focus-visible:text-rose-400 cursor-pointer bg-transparent border-0"
                             >
-                              Kick
+                              ✕
                             </button>
                           )}
                         </div>
@@ -624,18 +646,19 @@ export function GameTableView({
             <button
               type="button"
               onClick={() => setModal('challenges')}
-              className="inline-flex items-center gap-1.5 text-[12.5px] font-bold text-[#d4d4d4] hover:text-white underline underline-offset-4 bg-transparent border-0 p-0 cursor-pointer"
+              aria-label="Room challenges"
+              className="max-lg:absolute max-lg:top-[17px] max-lg:right-3 inline-flex items-center gap-1.5 text-[12.5px] font-bold text-[#d4d4d4] hover:text-white underline underline-offset-4 bg-transparent border-0 p-0 cursor-pointer"
             >
-              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+              <svg className="max-lg:hidden" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
                 <path d="M22 11.08V12a10 10 0 1 1-5.93-9.14" />
                 <polyline points="22 4 12 14.01 9 11.01" />
               </svg>
-              Room challenges
+              <span className="max-lg:capitalize"><span className="max-lg:hidden">Room </span>challenges</span>
             </button>
           </div>
 
           {/* Bottom Section: Room Chat */}
-          <div className="px-5 pb-4 pt-2 border-t border-white/10 space-y-2.5">
+          <div className="order-3 px-5 pb-4 pt-2 border-t border-white/10 space-y-2.5">
             <div className="flex items-center gap-1">
               <button
                 type="button"
@@ -739,7 +762,7 @@ export function GameTableView({
         </aside>
 
         {/* RIGHT GAME STAGE */}
-        <div className="flex flex-col min-h-screen lg:h-screen lg:overflow-y-auto p-6 sm:p-8">
+        <div className="order-2 flex flex-col min-w-0 lg:h-screen lg:overflow-y-auto px-3 pb-4 sm:px-6 lg:p-6">
           {!connected && (
             <div className="mb-4 rounded-[4px] bg-[#ff6600]/20 border border-[#ff6600]/60 px-3 py-1.5 text-xs text-amber-100 text-center">
               Connection lost — reconnecting to Room {game.roomCode}…
@@ -747,9 +770,9 @@ export function GameTableView({
           )}
 
           {/* Top Bar: THE PILE + ? + HELPER  |  Trump Color pill */}
-          <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="flex flex-wrap items-center justify-between gap-2 sm:gap-3">
             <div ref={pileHeaderRef} className="relative flex flex-wrap items-center gap-2.5">
-              <h2 className="font-display text-[20px] uppercase text-white leading-none">The Pile</h2>
+              <h2 className="font-display text-[20px] uppercase text-white leading-none max-sm:hidden">The Pile</h2>
               <button
                 type="button"
                 onClick={() => setPilePopover((v) => (v === 'info' ? null : 'info'))}
@@ -813,8 +836,8 @@ export function GameTableView({
                       <li>Komodo Dragon</li>
                       <li>First Dragon</li>
                       <li>First T-Rex</li>
-                      <li>Highest Trump</li>
-                      <li>Highest First Color</li>
+                      <li>{game.chaosTwist === 'upside_down' ? 'Lowest' : 'Highest'} Trump</li>
+                      <li>{game.chaosTwist === 'upside_down' ? 'Lowest' : 'Highest'} First Color</li>
                       <li>First Card</li>
                     </ol>
                   </div>
@@ -861,20 +884,41 @@ export function GameTableView({
               )}
             </div>
 
+            {!game.trumpColor && (
+              <div className="inline-flex items-center px-3 py-1.5 rounded-full text-[12px] font-bold bg-white/15 text-white">No trump</div>
+            )}
             {game.trumpColor && (
-              <div className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-[3px] text-[12px] font-bold ${TRUMP_PILL_CLASS[game.trumpColor]}`}>
+              <div key={game.trumpColor} className={`lisko-trump-pill inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-[12px] font-bold ${TRUMP_PILL_CLASS[game.trumpColor]}`}>
                 <SuitEmblem suit={game.trumpColor} className="w-3.5 h-3.5" />
-                Trump Color — {SUIT_STYLE[game.trumpColor].label}
+                Trump — {SUIT_STYLE[game.trumpColor].label}
               </div>
             )}
           </div>
 
-          {/* Open Center Pile Area */}
-          <main ref={pileRef} className="relative flex-1 min-h-[220px] flex flex-wrap items-start content-center gap-3.5 py-6">
+          {game.chaosTwist && (
+            <div className="mt-3 flex items-center gap-2 rounded-full border border-[#ffdd00]/60 bg-[#ffdd00]/12 px-3 py-1.5 text-[12px] text-white">
+              <span aria-hidden="true">{CHAOS_TWISTS[game.chaosTwist].icon}</span>
+              <span>
+                <strong className="text-[#ffe66d]">{CHAOS_TWISTS[game.chaosTwist].name}.</strong> {CHAOS_TWISTS[game.chaosTwist].desc}
+              </span>
+            </div>
+          )}
+
+          {/* The table */}
+          <main
+            ref={pileRef}
+            style={{ '--glow': game.trumpColor ? TRUMP_GLOW[game.trumpColor] : '#3a3a3a' } as React.CSSProperties}
+            className={`lisko-felt relative flex-1 ${game.phase === 'CALLING' ? 'min-h-[84px]' : 'min-h-[230px]'} sm:min-h-[270px] my-3 flex flex-wrap items-center content-center justify-center gap-3 sm:gap-4 px-3 pt-6 pb-12 ${
+              moment && SHAKES.has(moment.fx) ? 'lisko-quake' : ''
+            }`}
+          >
+            <div className="lisko-felt-mark" aria-hidden="true">
+              {game.trumpColor ? <SuitEmblem suit={game.trumpColor} className="w-full h-full" /> : null}
+            </div>
             <FxOverlay moment={moment} />
+            <ChaosReveal game={game} muted={muted} />
             {game.pile.map((entry, idx) => {
               const owner = game.players.find((p) => p.id === entry.playerId);
-              const isLast = idx === game.pile.length - 1;
               const isWinner =
                 game.phase === 'TRICK_RESOLUTION' && Boolean(entry.card && entry.card.id === game.lastTrickResult?.winningCardId);
               const isLost = game.phase === 'TRICK_RESOLUTION' && !game.lastTrickResult?.voided && !isWinner;
@@ -887,7 +931,8 @@ export function GameTableView({
                 game.phase === 'TRICK_RESOLUTION' && Boolean(entry.card) && !entry.hidden && wasHiddenPlayersRef.current.has(entry.playerId);
 
               return (
-                <div key={`${entry.playerId}-${entry.card?.id ?? idx}`} data-pile-card className="lisko-pile-card flex flex-col items-center gap-1.5">
+                <div key={`${entry.playerId}-${entry.card?.id ?? idx}`} data-pile-card className="lisko-pile-card relative flex flex-col items-center gap-1.5">
+                  <div style={{ transform: `rotate(${isWinner ? 0 : TILT[idx % TILT.length]}deg)` }} className={isWinner ? 'lisko-winner' : ''}>
                   <CardView
                     card={entry.card}
                     hidden={entry.hidden}
@@ -903,30 +948,38 @@ export function GameTableView({
                     isReplacementRaccoon={entry.isReplacementRaccoon}
                     colorblindMode={colorblindMode}
                   />
-                  <span className="text-[11px] text-[#d4d4d4] max-w-[105px] truncate">{owner?.name ?? 'Player'}</span>
-                  {isLast && (
-                    <div className="flex items-center gap-0.5 pt-0.5">
-                      {REACTION_EMOJIS.map((emoji) => (
-                        <button
-                          key={emoji}
-                          type="button"
-                          onClick={() => onEmit('social:reaction', { roomCode: game.roomCode, emoji, cardId: entry.card?.id })}
-                          className="px-1 py-0.5 rounded bg-white/10 hover:bg-white/20 text-sm cursor-pointer transition-transform active:scale-90"
-                          aria-label={`React ${emoji}`}
-                        >
-                          {emoji}
-                        </button>
-                      ))}
-                    </div>
-                  )}
+                  </div>
+                  <span className="rounded-full bg-black/55 px-2 py-0.5 text-[11px] font-bold text-white max-w-[105px] truncate">{owner?.name ?? 'Player'}</span>
                 </div>
               );
             })}
 
-            <div className="pointer-events-none absolute top-2 right-0 flex flex-col gap-1 items-end">
+            {game.pile.length > 0 && (
+              <div className="absolute bottom-2 inset-x-0 z-10 flex justify-center gap-1">
+                {REACTION_EMOJIS.map((emoji) => (
+                  <button
+                    key={emoji}
+                    type="button"
+                    onClick={() => onEmit('social:reaction', { roomCode: game.roomCode, emoji, cardId: game.pile.at(-1)?.card?.id })}
+                    className="w-8 h-8 rounded-full bg-black/40 hover:bg-black/70 text-base cursor-pointer transition-transform hover:scale-125 active:scale-90"
+                    aria-label={`React ${emoji}`}
+                  >
+                    {emoji}
+                  </button>
+                ))}
+              </div>
+            )}
+
+            <div className="pointer-events-none absolute inset-0 z-20 overflow-hidden">
               {floatingReactions.map((r) => (
-                <div key={r.id} className="px-2.5 py-0.5 rounded bg-black/90 border border-white/20 text-xs text-white shadow">
-                  {r.senderName} {r.emoji}
+                <div
+                  key={r.id}
+                  className="lisko-floater"
+                  // Spread by id so several at once do not cover each other.
+                  style={{ left: `${12 + ((r.id.charCodeAt(0) * 7 + r.id.charCodeAt(1) * 13) % 70)}%` }}
+                >
+                  <span className={REACTION_EMOJIS.some((e) => e === r.emoji) ? 'text-[44px]' : 'font-display text-[20px]'}>{r.emoji}</span>
+                  <span className="rounded-full bg-black/70 px-2 text-[11px]">{r.senderName}</span>
                 </div>
               ))}
             </div>
@@ -934,7 +987,7 @@ export function GameTableView({
 
           {/* Action / Guessing Card */}
           <div
-            className={`w-full max-w-[540px] rounded-[3px] overflow-hidden transition-colors ${
+            className={`w-full max-w-[620px] mx-auto rounded-[12px] overflow-hidden transition-colors ${isMyTurn && (game.phase === 'CALLING' || game.phase === 'PLAYING_TRICK') ? 'lisko-turn' : ''} ${
               game.phase === 'AWAITING_PROMPT'
                 ? promptThemeClass
                 : game.phase === 'TRICK_RESOLUTION'
@@ -996,7 +1049,7 @@ export function GameTableView({
                           type="button"
                           disabled={blocked}
                           onClick={() => submitGuess(b)}
-                          className={`min-w-[34px] h-[34px] rounded-[3px] border text-[13px] font-bold tabular transition-colors ${
+                          className={`min-w-[42px] h-[42px] rounded-[8px] border text-[16px] font-bold tabular transition-transform enabled:hover:scale-110 enabled:active:scale-95 ${
                             blocked
                               ? 'border-white/20 bg-black/35 text-white/45 line-through cursor-not-allowed'
                               : 'border-white/30 bg-[#1a1a1a] hover:bg-black text-white cursor-pointer'
@@ -1090,22 +1143,9 @@ export function GameTableView({
             )}
           </div>
 
-          <div className="flex flex-wrap gap-1.5 pt-2.5" aria-label="Quick reactions">
-            {QUICK_PHRASES.map((phrase) => (
-              <button
-                key={phrase}
-                type="button"
-                onClick={() => onEmit('social:reaction', { roomCode: game.roomCode, emoji: phrase })}
-                className="px-2.5 py-1 rounded-full bg-white/10 hover:bg-white/20 text-[11.5px] text-white cursor-pointer transition-transform active:scale-95"
-              >
-                {phrase}
-              </button>
-            ))}
-          </div>
-
           {/* Bottom: YOUR HAND */}
           {me && (
-            <section className="pt-5 space-y-3">
+            <section className="pt-3 space-y-3">
               <div className="flex flex-wrap items-center gap-3">
                 <h2 className="font-display text-[20px] uppercase text-white leading-none">Your Hand</h2>
                 {onOpenSpecialCards && (
@@ -1123,7 +1163,7 @@ export function GameTableView({
                   </button>
                 )}
                 <label className="inline-flex items-center gap-1.5 text-[12px] text-[#b8b8b8]">
-                  Sort
+                  <span className="max-sm:sr-only">Sort</span>
                   <select
                     value={sortMode}
                     onChange={(e) => {
@@ -1141,18 +1181,23 @@ export function GameTableView({
                     ))}
                   </select>
                 </label>
-                <span className="ml-auto text-[11.5px] text-[#8a8a8a] tabular">
+                <span className="ml-auto text-[11.5px] text-[#8a8a8a] tabular max-sm:hidden">
                   Deck: {game.deckCount} card{game.deckCount === 1 ? '' : 's'} remaining
                 </span>
               </div>
-              <div className="flex flex-wrap justify-start gap-2.5">
-                {sortedHand.map((card) => {
+              <div className="lisko-hand">
+                {sortedHand.map((card, i) => {
+                  const off = i - (sortedHand.length - 1) / 2;
                   const legal = game.phase === 'PLAYING_TRICK' && isMyTurn && game.legalCardIds.includes(card.id);
                   const dimmed = game.phase === 'PLAYING_TRICK' && isMyTurn && !legal;
                   const isTrump = card.kind === 'number' && card.color === game.trumpColor;
                   return (
-                    <CardView
+                    <div
                       key={card.id}
+                      className="lisko-hand-slot"
+                      style={{ transform: `translateY(${Math.min(14, off * off * 0.7)}px) rotate(${off * Math.min(2.5, 14 / sortedHand.length)}deg)`, animationDelay: `${i * 45}ms` }}
+                    >
+                    <CardView
                       card={card}
                       isLegal={legal}
                       isDimmed={dimmed}
@@ -1162,12 +1207,26 @@ export function GameTableView({
                       colorblindMode={colorblindMode}
                       onClick={() => handleCardClick(card)}
                     />
+                    </div>
                   );
                 })}
-                {sortedHand.length === 0 && <span className="text-xs text-[#777] py-6">Hand empty</span>}
+                {sortedHand.length === 0 && <span className="text-xs text-[#777] self-center">Hand empty</span>}
               </div>
             </section>
           )}
+
+          <div className="flex flex-wrap justify-center gap-1.5 pt-2.5" aria-label="Quick reactions">
+            {QUICK_PHRASES.map((phrase) => (
+              <button
+                key={phrase}
+                type="button"
+                onClick={() => onEmit('social:reaction', { roomCode: game.roomCode, emoji: phrase })}
+                className="px-2.5 py-1 rounded-full bg-white/10 hover:bg-white/20 text-[11.5px] text-white cursor-pointer transition-transform active:scale-95"
+              >
+                {phrase}
+              </button>
+            ))}
+          </div>
         </div>
       </div>
 

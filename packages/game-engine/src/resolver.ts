@@ -102,7 +102,8 @@ function getTier(
 export function resolveTrick(
   rawPile: readonly PlayedCard[],
   trumpColor: Suit | null,
-  swapMode: SwapMode
+  swapMode: SwapMode,
+  lowWins = false
 ): TrickResult {
   if (rawPile.length === 0) {
     return { winnerId: null, winningCardId: null, tricksAwarded: 0, voided: false };
@@ -154,11 +155,14 @@ export function resolveTrick(
     return { winnerId: tRex.entry.playerId, winningCardId: tRex.entry.card.id, tricksAwarded: 1, voided: false };
   }
 
+  // Upside Down (DEC-020) flips which number is best; ties still go to the first card.
+  const beats = (b: Card, a: Card) => (lowWins ? (b.value ?? 0) < (a.value ?? 0) : (b.value ?? 0) > (a.value ?? 0));
+
   // Highest Trump numbered Lizard
   const trumps = classified.filter((c) => c.tier === 'trump');
   if (trumps.length > 0) {
     const best = trumps.reduce((a, b) =>
-      (b.entry.card.value ?? 0) > (a.entry.card.value ?? 0) ? b : a
+      beats(b.entry.card, a.entry.card) ? b : a
     );
     return { winnerId: best.entry.playerId, winningCardId: best.entry.card.id, tricksAwarded: 1, voided: false };
   }
@@ -167,7 +171,7 @@ export function resolveTrick(
   const leads = classified.filter((c) => c.tier === 'lead');
   if (leads.length > 0) {
     const best = leads.reduce((a, b) =>
-      (b.entry.card.value ?? 0) > (a.entry.card.value ?? 0) ? b : a
+      beats(b.entry.card, a.entry.card) ? b : a
     );
     return { winnerId: best.entry.playerId, winningCardId: best.entry.card.id, tricksAwarded: 1, voided: false };
   }

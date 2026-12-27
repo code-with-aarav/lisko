@@ -3,6 +3,7 @@ import {
   SPECIAL_CARD_IDS,
   computeSuperlatives,
   type Card,
+  type ChaosTwist,
   type GameState,
   type RoomSettings,
 } from '@lisko/shared';
@@ -19,6 +20,7 @@ import {
   projectForSeat,
   removePlayer,
   resolvePrompt,
+  resolveTrick,
   startMatch,
   startNextRound,
   submitBid,
@@ -215,4 +217,102 @@ describe('Table moments and awards (FR-050, FR-051)', () => {
       ['unluckiest', ['Ann']],
     ]);
   });
+});
+
+describe('Chaos Rounds (FR-059)', () => {
+  const num = (id: string, color: 'red' | 'blue', value: number): Card => ({ id, kind: 'number', color, value });
+  const chaos = (s: RoomSettings) => {
+    s.specialRules = { ...s.specialRules!, chaosRounds: true };
+  };
+  /** Two players, given hands and guesses, playing under a chosen twist. */
+  function rig(twist: ChaosTwist, h1: Card[], h2: Card[], bids: [number, number] = [0, 0]): GameState {
+    const s = start(2);
+    s.chaosTwist = twist;
+    s.phase = 'PLAYING_TRICK';
+    s.trumpColor = null;
+    [h1, h2].forEach((hand, i) => Object.assign(s.players[i]!, { hand, bid: bids[i] }));
+    return s;
+  }
+  const trick = (s: GameState, c1: string, c2: string): GameState => {
+    const cards: Record<string, string> = { p1: c1, p2: c2 };
+    for (let i = 0; i < 2; i++) {
+      const id = s.players[s.turnIndex]!.id;
+      s = unwrap(playCard(s, id, cards[id]!, s.stateVersion, createSeededRng(1), 0));
+    }
+    return s;
+  };
+
+  it('is off by default and never repeats a twist or draws one that does not fit the round', () => {
+    expect(start(3).chaosTwist).toBeNull();
+    const seen = new Set<string>();
+    for (let seed = 1; seed <= 25; seed++) {
+      const rng = createSeededRng(seed);
+      let s = start(3, chaos, rng);
+      for (let round = 1; round <= 6; round++) {
+        const twist = s.chaosTwist!;
+        seen.add(twist);
+        if (round === 1) expect(['trump_storm', 'jackpot']).not.toContain(twist);
+        if (round === 2) expect(twist).not.toBe('jackpot');
+        expect(s.trumpColor === null).toBe(twist === 'no_trump');
+        s.phase = 'ROUND_SCORING';
+        s = unwrap(startNextRound(s, rng, 0));
+        expect(s.chaosTwist).not.toBe(twist);
+      }
+    }
+    expect([...seen].sort()).toEqual(['double_points', 'jackpot', 'no_trump', 'trump_storm', 'upside_down']);
+    const br = start(3, (x) => {
+      x.specialRules = { ...x.specialRules!, chaosRounds: true, battleRoyale: true };
+    });
+    expect(br.chaosTwist).not.toBe('double_points');
+  });
+
+  it('Upside Down: the lowest led or trump number wins, dragons still win, and a 1 earns no Highlander', () => {
+    let s = trick(rig('upside_down', [num('a', 'red', 9)], [num('b', 'red', 1)]), 'a', 'b');
+    expect(s.lastTrickResult).toMatchObject({ winnerId: 'p2', tricksAwarded: 1 });
+    expect(s.players[1]!.completedChallenges ?? []).not.toContain('highlander');
+    s = trick(rig('upside_down', [num('a', 'red', 1)], [{ id: 'd', kind: 'dragon' }]), 'a', 'd');
+    expect(s.lastTrickResult!.winnerId).toBe('p2');
+    const pile = [num('a', 'blue', 2), num('b', 'red', 12), num('c', 'red', 7)].map((card, i) => ({ playerId: `p${i}`, card, destroyed: false }));
+    expect(resolveTrick(pile, 'red', null, true).winnerId).toBe('p2');
+    expect(resolveTrick(pile, 'red', null).winnerId).toBe('p1');
+  });
+
+  it('Double Trouble doubles points and penalties', () => {
+    let s = trick(rig('double_points', [num('a', 'red', 9)], [num('b', 'red', 1)], [1, 1]), 'a', 'b');
+    s = unwrap(completeTrickHold(s, 0));
+    expect(s.players.map((p) => p.roundScores.at(-1)!.delta)).toEqual([60, -20]);
+  });
+
+  it('Jackpot gives one extra trick for the last trick only', () => {
+    let s = trick(rig('jackpot', [num('a', 'red', 9), num('c', 'red', 8)], [num('b', 'red', 1), num('d', 'red', 2)]), 'a', 'b');
+    expect(s.lastTrickResult!.tricksAwarded).toBe(1);
+    s = trick(unwrap(completeTrickHold(s, 0)), 'c', 'd');
+    expect(s.lastTrickResult!.tricksAwarded).toBe(2);
+    expect(s.players[0]!.tricksWon).toBe(3);
+  });
+
+  it('Trump Storm changes trump after each trick and never reveals what is next', () => {
+    const s0 = rig('trump_storm', [num('a', 'red', 9), num('c', 'red', 8)], [num('b', 'red', 1), num('d', 'red', 2)]);
+    s0.trumpColor = 'red';
+    s0.trumpQueue = ['blue', 'green'];
+    expect(JSON.stringify(projectForSeat(s0, 'p1'))).not.toContain('trumpQueue');
+    const s = unwrap(completeTrickHold(trick(s0, 'a', 'b'), 0));
+    expect(s.trumpColor).toBe('blue');
+    expect(s.eventLog.at(-1)).toMatchObject({ fx: 'trump_storm' });
+  });
+
+  it('bots finish whole chaos matches with every special card', () => {
+    for (let seed = 1; seed <= 2; seed++) {
+      const rng = createSeededRng(seed);
+      let s = start(4, (x) => {
+        chaos(x);
+        for (const id of SPECIAL_CARD_IDS) x.deck.specials[id] = { enabled: true, count: 1 };
+      }, rng);
+      for (let i = 0; s.phase !== 'GAME_OVER' && i < 3000; i++) {
+        s = botStep(s, rng, i);
+        assertStateInvariants(s);
+      }
+      expect(s.phase).toBe('GAME_OVER');
+    }
+  }, 20_000);
 });

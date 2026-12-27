@@ -49,7 +49,7 @@ export function projectForSeat(state: GameState, viewerPlayerId: string): Saniti
   if (state.phase === 'PLAYING_TRICK' || state.phase === 'AWAITING_PROMPT' || state.phase === 'TRICK_RESOLUTION') {
     const visiblePile = state.pile.filter((e) => !e.hiddenByAnaconda || state.phase === 'TRICK_RESOLUTION');
     if (visiblePile.length > 0) {
-      const preview = resolveTrick(visiblePile, state.trumpColor, state.swapMode);
+      const preview = resolveTrick(visiblePile, state.trumpColor, state.swapMode, state.chaosTwist === 'upside_down');
       leadingCardId = preview.winningCardId;
     }
   }
@@ -127,6 +127,7 @@ export function projectForSeat(state: GameState, viewerPlayerId: string): Saniti
     totalDeckSize: getTotalDeckSize(state.settings.deck),
     minRequiredDeckSize: getMinRequiredDeckSize(state.players.length, rules.untilTheBitterEnd),
     trumpColor: state.trumpColor,
+    chaosTwist: state.chaosTwist ?? null,
     ledSuit: getLedSuit(state.pile),
     pile,
     playedThisRound: [

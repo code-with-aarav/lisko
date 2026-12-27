@@ -11,7 +11,7 @@ function strength(card: Card, view: SanitizedGameState): number {
   if (card.kind === 'dragon') return view.swapMode === 'dragons_to_snakes' ? 0 : 0.9;
   if (card.kind === 'snake') return view.swapMode === 'snakes_to_dragons' ? 0.9 : 0;
   if (card.kind === 'special') return card.specialId === 'komodo_dragon' ? 1 : card.specialId === 't_rex' ? 0.8 : 0.02;
-  const value = card.value ?? 0;
+  const value = view.chaosTwist === 'upside_down' ? 14 - (card.value ?? 0) : (card.value ?? 0);
   if (card.color === view.trumpColor) return 0.3 + value * 0.04;
   return value * 0.025;
 }
@@ -29,7 +29,7 @@ function winsNow(card: Card, view: SanitizedGameState): boolean {
     hiddenByAnaconda: false,
     countsAsSpecialForKomodo: card.kind !== 'number',
   });
-  return resolveTrick(pile, view.trumpColor, view.swapMode).winningCardId === card.id;
+  return resolveTrick(pile, view.trumpColor, view.swapMode, view.chaosTwist === 'upside_down').winningCardId === card.id;
 }
 
 /**

@@ -1,5 +1,6 @@
 import {
   CHALLENGE_META,
+  CHAOS_TWISTS,
   MAX_ROUNDS,
   SPECIAL_CARD_IDS,
   SPECIAL_CARD_META,
@@ -11,6 +12,7 @@ import {
   normalizeSpecialRules,
   type Card,
   type ChallengeId,
+  type ChaosTwist,
   type ErrorCode,
   type GameState,
   type HistoryTrick,
@@ -346,6 +348,18 @@ export function startNextRound(prev: GameState, rng: Rng, nowMs: number): Engine
   return ok(state);
 }
 
+/** Draws a twist that makes sense for this round and differs from the previous one. */
+function pickChaosTwist(state: GameState, cards: number, battleRoyale: boolean, rng: Rng): ChaosTwist {
+  const options = (Object.keys(CHAOS_TWISTS) as ChaosTwist[]).filter((t) => {
+    if (t === state.chaosTwist) return false;
+    if (t === 'double_points') return !battleRoyale; // lives, not points, decide Battle Royale
+    if (t === 'trump_storm') return cards >= 2;
+    if (t === 'jackpot') return cards >= 3; // with fewer cards a winner could hardly guess right
+    return true;
+  });
+  return options[rng.nextInt(options.length)]!;
+}
+
 function setupRound(state: GameState, roundNumber: number, rng: Rng, nowMs: number): void {
   const rules = normalizeSpecialRules(state.settings.specialRules, state.settings.mode);
   const deck = shuffleWithRng(buildDeck(state.settings.deck), rng);
@@ -370,7 +384,19 @@ function setupRound(state: GameState, roundNumber: number, rng: Rng, nowMs: numb
   state.roundStarterIndex = starterIndex;
   state.turnIndex = starterIndex;
   state.deck = deck;
-  state.trumpColor = pickRandomTrump(rng);
+  const twist = rules.chaosRounds ? pickChaosTwist(state, cardsPerPlayer, rules.battleRoyale, rng) : null;
+  state.chaosTwist = twist;
+  state.trumpColor = twist === 'no_trump' ? null : pickRandomTrump(rng);
+  state.trumpQueue = undefined;
+  if (twist === 'trump_storm') {
+    state.trumpQueue = [];
+    let previous = state.trumpColor;
+    for (let i = 0; i < cardsPerPlayer; i++) {
+      const others = SUITS.filter((s) => s !== previous);
+      previous = others[rng.nextInt(others.length)]!;
+      state.trumpQueue.push(previous);
+    }
+  }
   state.pile = [];
   state.discardThisRound = [];
   state.pendingDiscardThisRound = [];
@@ -386,7 +412,7 @@ function setupRound(state: GameState, roundNumber: number, rng: Rng, nowMs: numb
   addLog(
     state,
     'ROUND_START',
-    `Round ${roundNumber} started (${cardsPerPlayer} card${cardsPerPlayer === 1 ? '' : 's'}). Random trump: ${state.trumpColor.toUpperCase()}.`,
+    `Round ${roundNumber} started (${cardsPerPlayer} card${cardsPerPlayer === 1 ? '' : 's'}). ${state.trumpColor ? `Random trump: ${state.trumpColor.toUpperCase()}.` : 'No trump.'}${twist ? ` Twist: ${CHAOS_TWISTS[twist].name}!` : ''}`,
     nowMs
   );
 }
@@ -992,7 +1018,10 @@ function drainDeferredRevealQueue(state: GameState, rng: Rng, nowMs: number): vo
 
 function finalizeTrick(state: GameState, nowMs: number): void {
   const rules = normalizeSpecialRules(state.settings.specialRules, state.settings.mode);
-  const result = resolveTrick(state.pile, state.trumpColor, state.swapMode);
+  const result = resolveTrick(state.pile, state.trumpColor, state.swapMode, state.chaosTwist === 'upside_down');
+  const jackpot =
+    state.chaosTwist === 'jackpot' && Boolean(result.winnerId) && state.players.every((p) => p.eliminated || p.hand.length === 0);
+  if (jackpot) result.tricksAwarded += 1;
   state.lastTrickResult = result;
   state.phase = 'TRICK_RESOLUTION';
 
@@ -1012,11 +1041,13 @@ function finalizeTrick(state: GameState, nowMs: number): void {
     const winningEntry = state.pile.find((e) => e.card.id === result.winningCardId);
     if (winner) {
       winner.tricksWon += result.tricksAwarded;
-      const extra = result.tricksAwarded > 1 ? ` (+${result.tricksAwarded} total via Komodo!)` : '';
+      const via = [result.komodoCount && 'Komodo', jackpot && 'Jackpot'].filter(Boolean).join(' and ');
+      const extra = result.tricksAwarded > 1 ? ` (+${result.tricksAwarded} total via ${via}!)` : '';
       addLog(state, 'TRICK_WON', `${winner.name} won the trick${extra}.`, nowMs, result.komodoCount ? 'komodo' : undefined, result.komodoCount);
 
       // Trick-level Room Challenges
-      if (winningEntry?.card.kind === 'number' && winningEntry.card.value === 1) {
+      // Highlander rewards winning with a 1 against the odds, which Upside Down makes the best card.
+      if (state.chaosTwist !== 'upside_down' && winningEntry?.card.kind === 'number' && winningEntry.card.value === 1) {
         awardChallenge(state, winner, 'highlander', rules.pointsForChallenges, nowMs);
       }
       if (winningEntry?.stolenByRaccoon && winningEntry?.hatchedFromEgg) {
@@ -1126,7 +1157,8 @@ export function completeTrickHold(prev: GameState, nowMs: number): EngineResult 
       if (exact) exactPlayers.push(p);
 
       // Risk it! multiplies ONLY base round delta (never Room Challenge bonuses).
-      const baseDelta = computeRoundDelta(bid, p.tricksWon, Boolean(p.riskingThisRound));
+      const baseDelta =
+        computeRoundDelta(bid, p.tricksWon, Boolean(p.riskingThisRound)) * (state.chaosTwist === 'double_points' ? 2 : 1);
       p.score += baseDelta;
       p.roundScores.push({
         roundNumber: state.roundNumber,
@@ -1201,6 +1233,14 @@ export function completeTrickHold(prev: GameState, nowMs: number): EngineResult 
     if (state.phase === 'GAME_OVER') state.endedAt = nowMs;
   } else {
     state.phase = 'PLAYING_TRICK';
+    if (state.chaosTwist === 'trump_storm' && state.trumpQueue?.length) {
+      const next = state.trumpQueue.shift()!;
+      state.trumpQueue.push(next); // Armadillo can add tricks, so the storm loops
+      if (next !== state.trumpColor) {
+        state.trumpColor = next;
+        addLog(state, 'SYSTEM', `Trump Storm! Trump is now ${next.toUpperCase()}.`, nowMs, 'trump_storm');
+      }
+    }
   }
 
   state.stateVersion += 1;
@@ -1322,6 +1362,8 @@ function resetToLobby(state: GameState): void {
   state.turnIndex = 0;
   state.roundStarterIndex = 0;
   state.trumpColor = null;
+  state.chaosTwist = null;
+  state.trumpQueue = undefined;
   state.swapMode = null;
   state.suddenDeath = false;
   state.lastChallengeAwards = [];

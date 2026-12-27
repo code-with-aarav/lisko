@@ -40,6 +40,7 @@ export interface SpecialRulesSettings {
   teams: boolean;               // default false — IMPLEMENTED (4p 2v2 / 6p 3v3 only; disabled in battleRoyale)
   twister: boolean;             // default false — IMPLEMENTED (disabled in battleRoyale)
   untilTheBitterEnd: boolean;   // default false — IMPLEMENTED (disabled in battleRoyale)
+  chaosRounds?: boolean;        // default false — IMPLEMENTED (DEC-020); `chaosTwist` is public, `trumpQueue` is server-only
 }
 
 export interface RoomSettings {
