@@ -73,21 +73,25 @@ export function playFx(fx: TableFx, muted: boolean): void {
 
 /* ---------- Voices: a spoken line, or the group's own clip, at the big moments ---------- */
 
-/** Original lines, read out by the browser's own voice. */
+/** Short lines the group quotes at each other, read out by the browser's own voice. */
 const LINES: Partial<Record<SoundId, string[]>> = {
-  exact: ['Ekdum sahi!', 'Kya baat hai!', 'Calculated.', 'Wah wah wah!'],
-  miss: ['Arre yaar!', 'Gaya kaam se.', 'Oho ho ho.', 'Yeh kya kar diya?'],
-  victory: ['Champion aa gaya!', 'Sabko haraa diya!'],
-  defeat: ['Koi na. Agli baar.', 'Haar gaye, bhai.'],
-  void: ['Sab barbaad!'],
-  dragon: ['Dragon aa gaya!'],
-  komodo: ['Komodo! Bhaago!'],
-  t_rex: ['T-Rex! Raasta do!'],
-  ambush: ['Dhokha!'],
-  blizzard: ['Sab ke patte gaye!'],
-  golden_egg: ['Sone ka anda!'],
-  chaos: ['Ab hoga dhamaal!'],
+  win: ['Jalwa hai!', 'Ek number!', 'Bole toh jhakaas!'],
+  exact: ['Mogambo khush hua!', 'All is well!', 'Kya baat hai!', "How's the josh? High sir!"],
+  miss: ['Moye moye.', 'Arre yaar!', 'Control Uday, control.', 'Ye kya ho gaya?'],
+  victory: ['Jhukega nahi!', 'Don ko pakadna mushkil hi nahi, namumkin hai.', 'Apna time aa gaya!'],
+  defeat: ['Ye dukh kaahe khatam nahi hota?', 'Haar kar jeetne wale ko baazigar kehte hain.', 'Koi na. Agli baar.'],
+  void: ['Aayein?', 'Ye kya bawasir bana diye ho?', 'Sab barbaad!'],
+  dragon: ['Rishtey mein toh hum tumhare baap lagte hain.', 'Dragon aa gaya!'],
+  komodo: ['Mere paas Komodo hai.', 'Komodo! Bhaago!'],
+  t_rex: ['Utha le re baba!', 'T-Rex! Raasta do!'],
+  ambush: ['Dhokha!', 'Babu bhaiya!', 'Ye toh cheating hai!'],
+  hedgehog: ['Ouch! Kaanta laga!'],
+  blizzard: ['Thanda thanda, cool cool.', 'Sab ke patte gaye!'],
+  golden_egg: ['Paisa hi paisa hoga!', 'Pachees din mein paisa double!'],
+  chaos: ['Ab maza aayega na bhidu!', 'Tension lene ka nahi, dene ka.'],
 };
+/** How often a moment speaks. Anything not listed always does. */
+const CHANCE: Partial<Record<SoundId, number>> = { win: 0.35 };
 
 let voicesOn = true;
 let clips: Record<string, string> | null = null;
@@ -128,6 +132,7 @@ function shout(kind: SoundId): void {
     return;
   }
   const lines = LINES[kind];
+  if (Math.random() > (CHANCE[kind] ?? 1)) return;
   if (!lines || !window.speechSynthesis || typeof SpeechSynthesisUtterance === 'undefined') return;
   const say = new SpeechSynthesisUtterance(lines[Math.floor(Math.random() * lines.length)]!);
   const voice = pickVoice();
