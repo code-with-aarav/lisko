@@ -1,6 +1,6 @@
 # Your own sound clips
 
-Lisko makes its own sounds, music and spoken lines, so this folder ships without clips.
+Lisko makes its own sound effects and music, so this folder ships without clips.
 
 To play a real clip at a moment in the game, drop an `.mp3` here named after the moment. Nothing else to edit:
 
@@ -19,6 +19,6 @@ To play a real clip at a moment in the game, drop an `.mp3` here named after the
 | `kicked.mp3` | the host removes you |
 | `dragon.mp3`, `komodo.mp3`, `t_rex.mp3`, `ambush.mp3`, `hedgehog.mp3`, `blizzard.mp3`, `golden_egg.mp3`, `chaos.mp3` | that card or twist is played |
 
-A moment without a file falls back to the spoken line. To use a different file name, list it in `sounds.json`, for example `{ "miss": "oh-no.mp3" }`.
+A moment without a file just plays its normal sound effect. To use a different file name, list it in `sounds.json`, for example `{ "miss": "oh-no.mp3" }`.
 
 Keep clips under 5 seconds, and only add audio you have the right to use: this repository is public.

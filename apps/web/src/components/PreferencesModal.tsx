@@ -88,7 +88,7 @@ export function PreferencesModal({
           </div>
           <div className="space-y-2.5">
             <PrefCheckbox checked={!muted} label="Play sound effects" onToggle={onToggleMuted} />
-            {onToggleVoices && <PrefCheckbox checked={voices} label="Shout at the big moments (voices)" onToggle={onToggleVoices} />}
+            {onToggleVoices && <PrefCheckbox checked={voices} label="Play meme clips at the big moments" onToggle={onToggleVoices} />}
             {onToggleMusic && <PrefCheckbox checked={music} label="Play music" onToggle={onToggleMusic} />}
             <PrefCheckbox
               checked={colorblindMode}

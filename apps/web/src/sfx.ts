@@ -76,43 +76,27 @@ export function playFx(fx: TableFx, muted: boolean): void {
   if (fx !== 'salamander') playTone(fx, muted);
 }
 
-/* ---------- Voices: a spoken line, or the group's own clip, at the big moments ---------- */
+/* ---------- Clips: the group's own recordings at the big moments ---------- */
 
-/** Short lines the group quotes at each other, read out by the browser's own voice. */
-const LINES: Partial<Record<SoundId, string[]>> = {
-  win: ['Jalwa hai!', 'Ek number!', 'Bole toh jhakaas!'],
-  exact: ['Mogambo khush hua!', 'All is well!', 'Kya baat hai!', "How's the josh? High sir!", 'Bahut hard!', 'Ek dum jhakaas!'],
-  miss: ['Moye moye.', 'Arre yaar!', 'Control Uday, control.', 'Ye kya ho gaya?', 'Mujhe ghar jaana hai.'],
-  victory: ['Jhukega nahi!', 'Don ko pakadna mushkil hi nahi, namumkin hai.', 'Apna time aa gaya!', 'Miracle, miracle!', 'Flower nahi, fire hai main.'],
-  defeat: ['Ye dukh kaahe khatam nahi hota?', 'Haar kar jeetne wale ko baazigar kehte hain.', 'Koi na. Agli baar.'],
-  void: ['Aayein?', 'Ye kya bawasir bana diye ho?', 'Sab barbaad!'],
-  dragon: ['Rishtey mein toh hum tumhare baap lagte hain.', 'Dragon aa gaya!'],
-  komodo: ['Mere paas Komodo hai.', 'Komodo! Bhaago!'],
-  t_rex: ['Utha le re baba!', 'T-Rex! Raasta do!'],
-  ambush: ['Dhokha!', 'Babu bhaiya!', 'Ye toh cheating hai!'],
-  hedgehog: ['Ouch! Kaanta laga!'],
-  blizzard: ['Thanda thanda, cool cool.', 'Sab ke patte gaye!'],
-  golden_egg: ['Paisa hi paisa hoga!', 'Pachees din mein paisa double!'],
-  chaos: ['Ab maza aayega na bhidu!', 'Tension lene ka nahi, dene ka.'],
-  start: ['Kaun hai ye log? Kahan se aate hain?', 'Picture abhi shuru hui hai, mere dost.'],
-  slow: ['Jaldi bol, kal subah Panvel nikalna hai.', 'Tareekh pe tareekh, tareekh pe tareekh!'],
-  risk: ['Ek baar jo maine commitment kar di, phir main apne aap ki bhi nahi sunta.', 'Risk hai toh ishq hai.'],
-  kicked: ['Nikal. Pehli fursat mein nikal.'],
-  last: ['Kya gunda banega re tu?', 'Itna sannata kyun hai, bhai?', 'Mujhe ghar jaana hai.'],
-};
-/** How often a moment speaks. Anything not listed always does. */
+/** Every moment that can have a clip. See apps/web/public/sounds/README.md. */
+const CLIP_MOMENTS = new Set<SoundId>([
+  'start', 'exact', 'miss', 'win', 'void', 'victory', 'defeat', 'last', 'slow', 'risk', 'kicked',
+  'dragon', 'komodo', 't_rex', 'ambush', 'hedgehog', 'blizzard', 'golden_egg', 'chaos',
+]);
+/** How often a moment plays its clip. Anything not listed always does. */
 const CHANCE: Partial<Record<SoundId, number>> = { win: 0.35 };
 
 let voicesOn = true;
 let clips: Record<string, string> | null = null;
 let clipsAsked = false;
+/** Moments with no clip file, so they are only asked for once. */
+const noClip = new Set<string>();
 
 export function setVoices(on: boolean): void {
   voicesOn = on;
-  if (!on && typeof window !== 'undefined') window.speechSynthesis?.cancel();
 }
 
-/** apps/web/public/sounds/sounds.json maps a moment to a clip the group added themselves. */
+/** apps/web/public/sounds/sounds.json can point a moment at a differently named file. */
 function loadClips(): void {
   if (clipsAsked || typeof fetch === 'undefined') return;
   clipsAsked = true;
@@ -126,52 +110,19 @@ function loadClips(): void {
     });
 }
 
-function pickVoice(): SpeechSynthesisVoice | undefined {
-  const all = window.speechSynthesis.getVoices();
-  return all.find((v) => v.lang === 'hi-IN') ?? all.find((v) => v.lang === 'en-IN') ?? all.find((v) => v.lang.startsWith('en'));
-}
-
-/** Moments with no clip file, so they are only asked for once. */
-const noClip = new Set<string>();
-
-function speak(kind: SoundId): void {
-  const lines = LINES[kind];
-  if (!lines || !window.speechSynthesis || typeof SpeechSynthesisUtterance === 'undefined') return;
-  const say = new SpeechSynthesisUtterance(lines[Math.floor(Math.random() * lines.length)]!);
-  const voice = pickVoice();
-  if (voice) {
-    say.voice = voice;
-    say.lang = voice.lang;
-  }
-  say.rate = 1.08;
-  say.pitch = 1.25;
-  say.volume = 0.9;
-  window.speechSynthesis.cancel();
-  window.speechSynthesis.speak(say);
-}
-
-/**
- * Plays the group's own clip for this moment when there is one, and speaks a line when there is not.
- * A clip is found by name (public/sounds/exact.mp3) or through sounds.json.
- */
+/** Plays the group's clip for this moment (public/sounds/exact.mp3). Silent when there is none. */
 function shout(kind: SoundId): void {
-  if (!voicesOn || typeof window === 'undefined') return;
+  if (!voicesOn || typeof window === 'undefined' || typeof Audio === 'undefined' || !CLIP_MOMENTS.has(kind)) return;
   if (Math.random() > (CHANCE[kind] ?? 1)) return;
   loadClips();
   const listed = clips?.[kind];
   const file = listed && /^[\w.-]+$/.test(listed) ? listed : `${kind}.mp3`;
-  if (noClip.has(file) || typeof Audio === 'undefined') return speak(kind);
+  if (noClip.has(file)) return;
   const el = new Audio(`/sounds/${file}`);
   el.volume = 0.85;
-  let spoken = false;
-  const fallBack = () => {
-    if (spoken) return;
-    spoken = true;
-    noClip.add(file);
-    speak(kind);
-  };
-  el.addEventListener('error', fallBack, { once: true });
-  void el.play().catch(fallBack);
+  const missing = () => noClip.add(file);
+  el.addEventListener('error', missing, { once: true });
+  void el.play().catch(missing);
 }
 
 /* ---------- Music: a small synthesised loop ---------- */
