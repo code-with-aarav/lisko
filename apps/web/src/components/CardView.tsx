@@ -1,4 +1,5 @@
 import { SPECIAL_CARD_META, type Card, type SpecialCardId, type Suit } from '@lisko/shared';
+import { CardArt } from './CardArt';
 
 export const SUIT_STYLE: Record<Suit, { cardBg: string; cardText: string; cardBorder: string; badge: string; label: string }> = {
   red: { cardBg: 'bg-[#cc1b1b]', cardText: 'text-white', cardBorder: 'border-[#ff7b7b]', badge: 'bg-[#cc1b1b] text-white border-[#ff7b7b]/60', label: 'Red' },
@@ -184,7 +185,7 @@ export function CardView({
       className={[
         size,
         fullCardSrc ? 'p-0' : 'p-1.5 sm:p-2',
-        'relative rounded-[8px] border-2 flex flex-col justify-between transition-all duration-150 select-none text-left focus-visible:outline-2 focus-visible:outline-[#00a800]',
+        'lisko-card relative rounded-[10px] border-2 flex flex-col justify-between transition-all duration-150 select-none text-left focus-visible:outline-2 focus-visible:outline-[#00a800]',
         palette,
         interactive && isLegal ? 'cursor-pointer hover:-translate-y-2.5' : '',
         notPlayable ? 'lisko-card-not-playable' : isDimmed ? 'opacity-40' : '',
@@ -216,7 +217,7 @@ export function CardView({
         </span>
       )}
       {isTrump && !isLeading && !isWinner && !isDestroyed && (
-        <span className="absolute z-10 -top-2 left-1/2 -translate-x-1/2 px-1.5 py-0.5 rounded bg-black/80 text-white text-[8px] font-bold tracking-wider uppercase whitespace-nowrap" aria-hidden="true">
+        <span className="absolute z-10 -top-3.5 left-1 px-1.5 py-0.5 rounded bg-black/80 text-white text-[8px] font-bold tracking-wider uppercase whitespace-nowrap" aria-hidden="true">
           Trump
         </span>
       )}
@@ -229,26 +230,27 @@ export function CardView({
             draggable={false}
             className="w-full h-full object-cover object-top select-none"
           />
-          {isDestroyed && <span className="absolute inset-0 bg-[#f20601]/35" />}
         </span>
       ) : null}
 
+      {isDestroyed && (
+        <span aria-hidden="true" className="absolute inset-0 z-[5] rounded-[6px] bg-[#f20601]/30 flex items-center justify-center text-[44px] pointer-events-none">
+          {isCrocAmbush || destroyedBy === 'crocodile' ? '🐊' : '💥'}
+        </span>
+      )}
+
       {!fullCardSrc && card.kind === 'number' && card.color && (
         <>
-          <div className="flex items-center gap-1 font-bold tabular text-base leading-none">
+          <SuitEmblem suit={card.color} className="absolute inset-0 m-auto w-[82%] h-[60%] opacity-[0.17]" />
+          <div className="relative self-start flex flex-col items-center gap-0.5 font-bold tabular text-base sm:text-lg leading-none">
             <span>{card.value}</span>
             <SuitEmblem suit={card.color} className="w-3.5 h-3.5" />
-            {colorblindMode && (
-              <span className="text-[8px] font-extrabold uppercase tracking-tight px-1 py-0.5 rounded bg-black/30 leading-none">
-                {SUIT_STYLE[card.color].label}
-              </span>
-            )}
           </div>
-          <div className="flex items-center justify-center flex-1">
-            <SuitEmblem suit={card.color} className={compact ? 'w-7 h-7 opacity-90' : 'w-11 h-11 opacity-90'} />
+          <div aria-hidden="true" className={`absolute inset-0 flex items-center justify-center font-display tabular ${compact ? 'text-[26px]' : 'text-[40px] sm:text-[52px]'}`}>
+            {card.value}
           </div>
-          <div className={`font-bold self-end ${colorblindMode ? 'text-[10px] uppercase tracking-wide opacity-100' : 'text-[10px] opacity-85'}`}>
-            {SUIT_STYLE[card.color].label}
+          <div className="relative self-end text-[10px] font-bold uppercase leading-none">
+            {colorblindMode ? SUIT_STYLE[card.color].label : <SuitEmblem suit={card.color} className="w-3.5 h-3.5" />}
           </div>
         </>
       )}
@@ -288,23 +290,10 @@ export function CardView({
             {meta.name}
           </div>
           <div className="flex flex-col items-center justify-center flex-1 text-center">
-            {card.specialId === 'crocodile' ? (
-              <svg viewBox="0 0 120 140" className={compact ? 'w-9 h-10' : 'w-14 h-16'}>
-                <path d="M35 28 C65 18, 92 38, 86 72 C82 95, 58 118, 22 122 C16 116, 26 105, 42 96 C62 85, 68 62, 56 44 C48 34, 34 38, 35 28 Z" fill="#8b9e4b" stroke="#2c3a16" strokeWidth="3" />
-                <path d="M22 122 L48 110 L42 126 Z" fill="#6d7f36" stroke="#2c3a16" strokeWidth="2.5" />
-                <circle cx="38" cy="108" r="3" fill="#111" />
-              </svg>
-            ) : card.specialId === 't_rex' ? (
-              <svg viewBox="0 0 120 140" className={compact ? 'w-9 h-10' : 'w-14 h-16'}>
-                <path d="M64 20 C84 18, 96 32, 92 48 C88 58, 76 58, 72 68 C82 84, 78 108, 62 124 L48 124 L54 102 C38 106, 26 116, 18 124 L14 114 C26 96, 36 80, 48 64 C52 54, 48 34, 64 20 Z" fill="#b4a758" stroke="#3d3510" strokeWidth="3" />
-                <circle cx="78" cy="34" r="3" fill="#111" />
-              </svg>
-            ) : (
-              <span className="text-[10px] font-bold px-1.5 py-0.5 rounded bg-black/20">{meta.shortTag}</span>
-            )}
+            <CardArt id={meta.id} compact={compact} />
           </div>
           <div className="text-[9px] font-semibold opacity-80 text-center uppercase truncate">
-            {isReplacementRaccoon ? 'Left behind' : meta.category}
+            {isReplacementRaccoon ? 'Left behind' : meta.shortTag}
           </div>
         </>
       )}

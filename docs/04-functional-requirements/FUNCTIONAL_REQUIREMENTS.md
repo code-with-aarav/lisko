@@ -13,13 +13,13 @@ last_updated: "2026-12-26"
 
 # Functional Requirements
 
-> **Authoritative Source:** Single source of truth for **functional system behavior** (`FR-001`–`FR-058`). Game rules live in [GAME_RULEBOOK.md](../02-reverse-engineering/GAME_RULEBOOK.md); product intent lives in [PRD.md](../01-product-strategy/PRD.md).
+> **Authoritative Source:** Single source of truth for **functional system behavior** (`FR-001`–`FR-061`). Game rules live in [GAME_RULEBOOK.md](../02-reverse-engineering/GAME_RULEBOOK.md); product intent lives in [PRD.md](../01-product-strategy/PRD.md).
 
 ## 1. Document Purpose
 
 Specifies testable, implementation-ready functional requirements covering room lifecycle, gameplay, multiplayer sync, reconnection, edge-case defense, and post-MVP expansions.
 
-## 2. Requirements Registry (`FR-001` – `FR-058`)
+## 2. Requirements Registry (`FR-001` – `FR-061`)
 
 ### 2.1 Private Rooms & Access (`PRD-001`, `PRD-002`, `PRD-003`)
 
@@ -93,6 +93,9 @@ Specifies testable, implementation-ready functional requirements covering room l
 | **FR-056** | Client SHALL offer quick reaction phrases. | PROPOSED | Should | `DEC-019`, `AC-026` |
 | **FR-057** | Client SHALL support keyboard guessing and card play. | PROPOSED | Should | `DEC-019`, `AC-026` |
 | **FR-058** | The site SHALL be installable as a home-screen app (web manifest and icons). | PROPOSED | Should | `DEC-019`, `AC-032` |
+| **FR-059** | Host SHALL be able to turn on Chaos Rounds, which draws one random twist per round and announces it before anyone guesses. | PROPOSED | Should | `DEC-020`, `AC-033`, `AC-034` |
+| **FR-060** | Client SHALL show how each player stands against their guess, and their run of exact guesses. | PROPOSED | Should | `DEC-020`, `AC-035` |
+| **FR-061** | On phones, the players, pile and hand SHALL come before the chat. | PROPOSED | Should | `DEC-020`, `AC-036` |
 
 ### 2.5 Post-MVP Requirements (v1.1 – v2.0 Summary)
 
@@ -124,3 +127,4 @@ Specifies testable, implementation-ready functional requirements covering room l
 | 0.1.0 | 2026-12-25 | Product | Initial 40 functional requirements with traceability. |
 | 0.2.0 | 2026-12-26 | Product | Locked `FR-009` to `DEC-012` deck toggles + lobby guard and `FR-011` to random trump each round (`DEC-003`, `DEC-015`). |
 | 0.3.0 | 2026-12-27 | Product | Added `FR-043`–`FR-058` from the owner backlog (`DEC-019`). |
+| 0.4.0 | 2026-12-27 | Product | Added `FR-059`–`FR-061` (`DEC-020`). |

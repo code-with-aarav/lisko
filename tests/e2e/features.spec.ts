@@ -168,3 +168,30 @@ test('AC-027, AC-028, AC-032: accounts, clan, leaderboard and install files', as
   expect((await page.request.get('/icon-512.png')).headers()['content-type']).toBe('image/png');
   await close();
 });
+
+test('AC-033, AC-036: Total Chaos announces a twist, and a phone shows the hand before the chat', async ({ browser }) => {
+  const host = await newPage(browser, 'Alice');
+  const guest = await newPage(browser, 'Bob', { width: 390, height: 844 });
+  const code = await createRoom(host.page, 'Alice');
+  await joinRoom(guest.page, code, 'Bob');
+
+  await host.page.getByText('Total Chaos', { exact: true }).click();
+  await expect(guest.page.getByRole('checkbox', { name: /^Chaos Rounds/ })).toBeChecked();
+  // The reveal only lasts a few seconds, so watch for it before starting.
+  await Promise.all([
+    guest.page.getByText('Chaos round', { exact: true }).waitFor(),
+    host.page.getByRole('button', { name: 'START GAME' }).click(),
+  ]);
+  await expect(guest.page.getByText(/^(Double Trouble|Upside Down|No Trump)\.$/)).toBeVisible();
+
+  const card = (await guest.page.locator('section:has-text("Your Hand") [data-card]').first().boundingBox())!;
+  const chat = (await guest.page.getByPlaceholder(/Type a message/).boundingBox())!;
+  expect(card.y + card.height).toBeLessThan(844);
+  expect(chat.y).toBeGreaterThan(card.y + card.height);
+  expect(await guest.page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0);
+
+  // Signed-out visitors get an expected 401, as above.
+  expect([...host.errors, ...guest.errors].filter((e) => !e.includes('401'))).toEqual([]);
+  await host.close();
+  await guest.close();
+});

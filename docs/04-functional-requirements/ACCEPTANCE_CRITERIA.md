@@ -53,6 +53,10 @@ Defines verifiable Given/When/Then acceptance criteria (`AC-001`–`AC-018`) for
 | **AC-030** | `FR-051` | **Given** the podium, **When** a player copies or shares, **Then** the recap lists ranks, scores, exact guesses and awards. |
 | **AC-031** | `FR-052` | **Given** no GIPHY key, **Then** the GIF button is hidden. **Given** a key, **Then** it never reaches the browser and chat accepts only a GIF id. |
 | **AC-032** | `FR-058` | **Given** a phone browser, **Then** the manifest and icons are served with the right types. |
+| **AC-033** | `FR-059` | **Given** Chaos Rounds is on, **When** a round is dealt, **Then** one twist is drawn that fits the round and differs from the last one; when off, there is none. |
+| **AC-034** | `FR-059` | **Given** each twist, **Then** scoring, trick winner or trump follows its rule, and Trump Storm's next colors are never sent to players. |
+| **AC-035** | `FR-060` | **Given** a visible guess, **Then** the player card shows *On target*, *Needs N* or *Over by N*; hidden guesses show nothing. |
+| **AC-036** | `FR-061` | **Given** a 390×844 phone, **Then** the hand is above the chat and nothing scrolls sideways. |
 
 ## 3. Verification Status Note
 
@@ -70,3 +74,4 @@ Defines verifiable Given/When/Then acceptance criteria (`AC-001`–`AC-018`) for
 |---|---|---|---|
 | 0.1.0 | 2026-12-25 | QA | Initial 18 MVP acceptance criteria. |
 | 0.2.0 | 2026-12-27 | QA | Added `AC-021`–`AC-032` (`DEC-019`). |
+| 0.3.0 | 2026-12-27 | QA | Added `AC-033`–`AC-036` (`DEC-020`). |

@@ -1,3 +1,5 @@
+import type { ChaosTwist } from './types.js';
+
 export const SUITS = ['red', 'blue', 'green', 'yellow'] as const;
 export type Suit = (typeof SUITS)[number];
 
@@ -265,6 +267,14 @@ export const CHALLENGE_META: Record<ChallengeId, { name: string; points: number;
   },
 };
 
+export const CHAOS_TWISTS: Record<ChaosTwist, { name: string; icon: string; desc: string }> = {
+  double_points: { name: 'Double Trouble', icon: '💰', desc: 'All guess points and penalties count double this round.' },
+  upside_down: { name: 'Upside Down', icon: '🙃', desc: 'The lowest number wins instead of the highest. Dragons still win.' },
+  no_trump: { name: 'No Trump', icon: '🚫', desc: 'There is no trump color this round.' },
+  trump_storm: { name: 'Trump Storm', icon: '🌪️', desc: 'The trump color changes after every trick.' },
+  jackpot: { name: 'Jackpot', icon: '🎰', desc: 'Winning the last trick of the round gives 1 extra trick.' },
+};
+
 export const MAX_RISK_IT_LIMIT = 10;
 
 export interface NormalizedSpecialRules {
@@ -279,6 +289,8 @@ export interface NormalizedSpecialRules {
   teams: boolean;
   twister: boolean;
   untilTheBitterEnd: boolean;
+  /** Each round draws a random twist (DEC-020). */
+  chaosRounds: boolean;
 }
 
 export function createDefaultSpecialRules(mode: 'classic' | 'beginner' = 'classic'): NormalizedSpecialRules {
@@ -293,6 +305,7 @@ export function createDefaultSpecialRules(mode: 'classic' | 'beginner' = 'classi
     teams: false,
     twister: false,
     untilTheBitterEnd: false,
+    chaosRounds: false,
   };
 }
 

@@ -95,7 +95,7 @@ export function DeckConfigurator({ deck, isHost, onChange }: Props) {
               {/* Card + top-right count badge */}
               <div
                 className={`relative transition-all ${
-                  cfg.enabled ? 'opacity-100' : 'grayscale opacity-50 hover:opacity-75'
+                  cfg.enabled ? 'opacity-100' : 'saturate-50 brightness-[0.55] hover:brightness-90'
                 }`}
               >
                 <span

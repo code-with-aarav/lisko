@@ -66,6 +66,18 @@ Server sets `expiresAt = now + 30_000`. Clients tick every `500ms` to display `p
 | My timer at `5s` or less | Tick each second. | `GameTableView.tsx`, `sfx.ts` |
 | `prefers-reduced-motion` | Slide, sweep, badge motion and confetti are off. | `index.css`, `GameTableView.tsx` |
 
+### Table look and Chaos Rounds (`DEC-020`)
+
+| State | What the table shows | Component |
+|---|---|---|
+| `trumpColor` | Table lit in the trump color; *No trump* pill when `null` | `GameTableView.tsx` |
+| `chaosTwist` | Spinning reveal at the start of the round, then a banner until the next one | `ChaosReveal.tsx`, `GameTableView.tsx` |
+| `bid` against `tricksWon` | *On target*, *Needs N* or *Over by N*; 🔥N for a run of 2 or more exact guesses | `playerStatus.ts` |
+| `fx` | Burst for each big moment; Dragon, Komodo, ambush, T-Rex and Blizzard shake the table | `FxOverlay.tsx` |
+| Phone width | Players, pile and hand first; chat last | `GameTableView.tsx`, `LobbyView.tsx` |
+
+Reduced-motion settings turn off the shaking, bursts and card movement.
+
 ## 4. Error-to-Toast & Action-Log Templates
 
 ### Client-Side & Rejection Toasts

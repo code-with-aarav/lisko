@@ -42,6 +42,8 @@ Verified from live PlayLisko screenshot (2026-12-26) and **IMPLEMENTED** in `@li
 - **`Risk it!`:** Up to `riskItLimit` times per game (host setting, `1`–`10`, default `1`, `FR-047`; declared during `CALLING`; disabled in `Battle Royale`), multiplies that round's **base** exact delta by **`2×`** or **base** miss penalty by **`4×`**. Never multiplies Room Challenge bonuses.
 - **`Secret risking`:** Hides other players' `riskingThisRound` flag, and that a risk was used this round (`riskUsed`, `risksUsed`), until `ROUND_SCORING` / `GAME_OVER`.
 
+`Double Trouble` (`DEC-020`) then multiplies the round result by 2. See [GAME_RULES.md](GAME_RULES.md).
+
 ## 5. End-of-Game Superlatives (`computeSuperlatives`, `FR-051`)
 
 Display only; they never change scores. Ties share an award, and an award nobody earned is left out: **Sharpest Eye** (most exact guesses), **Agent of Chaos** (most special cards played), **Risk Taker** (most risks), **Unluckiest** (most guesses missed by one).

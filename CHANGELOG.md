@@ -15,6 +15,11 @@ All notable changes are recorded here ([Keep a Changelog](https://keepachangelog
 ## [Unreleased] — Phases 1–5 Complete (Pre-Release)
 
 ### Added
+- **Livelier table and Chaos Rounds (`DEC-020`, `FR-059`–`FR-061`):**
+  - *Chaos Rounds* (optional): a random twist every round. The new *Total Chaos* mode adds all special cards and 3 risks.
+  - *Table:* a lit table, a fanned hand, art on every special card, on-target markers, exact-guess streaks, bigger effects and animated round results.
+  - *Phones:* the players, pile and hand come first, with chat below.
+  - *Fixed:* ambushed and hedgehogged cards keep their color.
 - **Owner backlog (`DEC-019`, `FR-043`–`FR-058`):**
   - *Host controls:* card history (off / finished / all), spectators, bots for absent players, stopwatch, risks per player, and kicking mid-match (the round is dealt again).
   - *Accounts:* leaderboard with clans and rivals, *Stay signed in*, optional Google sign-in, and clearing stored data.

@@ -48,6 +48,18 @@ Authoritative summary of present-day Lisko gameplay rules as implemented in `@li
    - If you hold no numbered cards of the led suit (or no led suit exists yet), **any card in hand** is legal.
 4. Once all players have played (and no interactive `AWAITING_PROMPT` is open), the trick resolves deterministically (see [RESOLUTION_AND_EDGE_CASES.md](RESOLUTION_AND_EDGE_CASES.md)), holds for `1.5s` (`TRICK_RESOLUTION`), clears `pile` into `discardThisRound`, and either starts the next trick or scores the round.
 
+### Chaos Rounds (`DEC-020`, `PROPOSED`, off by default)
+
+With `settings.specialRules.chaosRounds` on, `setupRound` draws one twist per round, never the same one twice in a row. It is public before guessing starts.
+
+| Twist | Effect | Not drawn when |
+|---|---|---|
+| **Double Trouble** (`double_points`) | Guess points and penalties are doubled, on top of *Risk it!*. Challenge points are not. | `Battle Royale` |
+| **Upside Down** (`upside_down`) | The lowest trump, then the lowest first color, wins. Komodo, Dragon and T-Rex are unchanged. `Highlander` cannot be earned. | — |
+| **No Trump** (`no_trump`) | The round starts without a trump color. `Chameleon` can still set one. | — |
+| **Trump Storm** (`trump_storm`) | The trump color changes after every trick. | Fewer than 2 cards each |
+| **Jackpot** (`jackpot`) | The winner of the round's last trick gets 1 extra trick. | Fewer than 3 cards each |
+
 ## 5. Game-End Conditions & Final Leaderboard
 
 - **Standard end condition:** After Round 10 finishes `ROUND_SCORING`, the match enters `GAME_OVER` (`DEC-012` ensures `totalDeckSize >= playerCount * 10` before starting).

@@ -50,6 +50,8 @@ Every completed trick passes through these stages in strict order — overlappin
      - Counts **Komodo itself** + every other non-numbered card + every special-origin card (`Egg`, `Golden Egg`, `Raccoon`, `Copycat`, `Golden Retriever`, `Unicorn`) + every **destroyed** card — **zero double-counting**.
      - `Anaconda` tail is never pushed into `rawPile`, so it is never counted.
 
+In an `Upside Down` round (`DEC-020`), "highest" trump and first-color numbers become "lowest". Ties still go to the first card.
+
 ## 2. Specific Key Interactions
 
 | Interaction | Resolved Behavior |

@@ -9,7 +9,7 @@ export interface TableMoment {
 }
 
 const SHOW_MS = 1_100;
-const SOUND_ONLY: ReadonlySet<TableFx> = new Set(['special', 'dragon', 'hedgehog']);
+const SOUND_ONLY: ReadonlySet<TableFx> = new Set(['special']);
 
 const logNumber = (e: MatchEventLogEntry) => Number(e.id.split('-')[1]) || 0;
 
