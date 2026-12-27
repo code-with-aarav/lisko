@@ -31,5 +31,5 @@ last_updated: "2026-12-26"
 | Live Supabase PostgreSQL connection & migration test | `DONE` | Connected `ndditehcdziyniahegrb` (`ap-south-1`, Postgres 17) via Session pooler + verified TLS (`prod-ca-2021.crt` in `DATABASE_CA_CERT`); RLS enabled on all 5 tables; `/api/v1/ready`, auth, and `room_snapshots` round-trips verified. |
 | Owner backlog (`DEC-019`) | `IN REVIEW` | Implemented with automated tests. Migration `v4` checked on a local embedded Postgres, not yet on Supabase. |
 | Google sign-in & GIFs | `BLOCKED` | Built and tested against stubs; need the owner's Google and GIPHY keys for a live check. |
-| Custom card artwork | `PAUSED` | Awaiting owner-supplied assets. Cards are SVG/CSS, so there are no PNGs to convert to WebP. |
+| Custom card artwork | `PAUSED` | Salamander artwork is in (WebP, preloaded). Other cards stay SVG/CSS until artwork is supplied. |
 | Full rewrite of Phase 0 archived `docs/` files | `DEFERRED` | Superseded files carry archive banners pointing to `specs/`. |

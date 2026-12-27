@@ -7,6 +7,17 @@ export const SUIT_STYLE: Record<Suit, { cardBg: string; cardText: string; cardBo
   yellow: { cardBg: 'bg-[#f3ce00]', cardText: 'text-[#1c1600]', cardBorder: 'border-[#ffe970]', badge: 'bg-[#f3ce00] text-black border-[#c9a800]', label: 'Yellow' },
 };
 
+/**
+ * Cards that have full-card artwork in apps/web/public/cards/<name>.webp.
+ * The PNG next to it is the source: export it as WebP, about 600px wide.
+ */
+const FULL_CARD_IMAGES = new Set<string>(['salamander']);
+
+/** Loads card artwork before it is first dealt, so it never pops in mid-trick. */
+export function preloadCardImages(): void {
+  for (const name of FULL_CARD_IMAGES) new Image().src = `/cards/${name}.webp`;
+}
+
 const SPECIAL_COLORS: Record<SpecialCardId, string> = {
   hedgehog: 'bg-[#f7bbbc] text-[#57141a] border-[#e29fa1]',
   crocodile: 'bg-[#c0d5bd] text-[#2c610e] border-[#8b9e4b]',
@@ -150,6 +161,14 @@ export function CardView({
 
   const interactive = Boolean(onClick);
   const meta = card.kind === 'special' && card.specialId ? SPECIAL_CARD_META[card.specialId] : null;
+  const fullCardSrc =
+    card.kind === 'special' && card.specialId && FULL_CARD_IMAGES.has(card.specialId)
+      ? `/cards/${card.specialId}.webp`
+      : card.kind === 'dragon' && FULL_CARD_IMAGES.has('dragon')
+        ? '/cards/dragon.webp'
+        : card.kind === 'snake' && FULL_CARD_IMAGES.has('snake')
+          ? '/cards/snake.webp'
+          : null;
   const label = describeCard(card);
   const notPlayable = interactive && isDimmed && !isLegal;
 
@@ -164,7 +183,8 @@ export function CardView({
       data-card={JSON.stringify({ ...card, id: 'zoom' })}
       className={[
         size,
-        'relative rounded-[8px] border-2 flex flex-col justify-between p-1.5 sm:p-2 transition-all duration-150 select-none text-left focus-visible:outline-2 focus-visible:outline-[#00a800]',
+        fullCardSrc ? 'p-0' : 'p-1.5 sm:p-2',
+        'relative rounded-[8px] border-2 flex flex-col justify-between transition-all duration-150 select-none text-left focus-visible:outline-2 focus-visible:outline-[#00a800]',
         palette,
         interactive && isLegal ? 'cursor-pointer hover:-translate-y-2.5' : '',
         notPlayable ? 'lisko-card-not-playable' : isDimmed ? 'opacity-40' : '',
@@ -181,27 +201,39 @@ export function CardView({
       ].join(' ')}
     >
       {isWinner && (
-        <span className="lisko-pill-winner absolute -top-2.5 left-1/2 -translate-x-1/2 px-1.5 py-0.5 rounded bg-[#ffdd00] text-black text-[9px] font-bold tracking-wider uppercase shadow whitespace-nowrap">
+        <span className="lisko-pill-winner absolute z-10 -top-2.5 left-1/2 -translate-x-1/2 px-1.5 py-0.5 rounded bg-[#ffdd00] text-black text-[9px] font-bold tracking-wider uppercase shadow whitespace-nowrap">
           Winner
         </span>
       )}
       {isLeading && !isWinner && !isDestroyed && (
-        <span className="lisko-pill-leading absolute -top-2.5 left-1/2 -translate-x-1/2 px-1.5 py-0.5 rounded bg-[#00a800] text-white text-[9px] font-bold tracking-wider uppercase shadow whitespace-nowrap">
+        <span className="lisko-pill-leading absolute z-10 -top-2.5 left-1/2 -translate-x-1/2 px-1.5 py-0.5 rounded bg-[#00a800] text-white text-[9px] font-bold tracking-wider uppercase shadow whitespace-nowrap">
           Leading
         </span>
       )}
       {isDestroyed && (
-        <span className="absolute -top-2.5 left-1/2 -translate-x-1/2 px-1.5 py-0.5 rounded bg-[#f20601] text-white text-[9px] font-bold tracking-wider uppercase shadow whitespace-nowrap">
+        <span className="absolute z-10 -top-2.5 left-1/2 -translate-x-1/2 px-1.5 py-0.5 rounded bg-[#f20601] text-white text-[9px] font-bold tracking-wider uppercase shadow whitespace-nowrap">
           {isCrocAmbush || destroyedBy === 'crocodile' ? 'Ambush' : 'Ouch!'}
         </span>
       )}
       {isTrump && !isLeading && !isWinner && !isDestroyed && (
-        <span className="absolute -top-2 left-1/2 -translate-x-1/2 px-1.5 py-0.5 rounded bg-black/80 text-white text-[8px] font-bold tracking-wider uppercase whitespace-nowrap" aria-hidden="true">
+        <span className="absolute z-10 -top-2 left-1/2 -translate-x-1/2 px-1.5 py-0.5 rounded bg-black/80 text-white text-[8px] font-bold tracking-wider uppercase whitespace-nowrap" aria-hidden="true">
           Trump
         </span>
       )}
 
-      {card.kind === 'number' && card.color && (
+      {fullCardSrc ? (
+        <span className="absolute inset-0 rounded-[6px] overflow-hidden pointer-events-none">
+          <img
+            src={fullCardSrc}
+            alt=""
+            draggable={false}
+            className="w-full h-full object-cover object-top select-none"
+          />
+          {isDestroyed && <span className="absolute inset-0 bg-[#f20601]/35" />}
+        </span>
+      ) : null}
+
+      {!fullCardSrc && card.kind === 'number' && card.color && (
         <>
           <div className="flex items-center gap-1 font-bold tabular text-base leading-none">
             <span>{card.value}</span>
@@ -221,7 +253,7 @@ export function CardView({
         </>
       )}
 
-      {card.kind === 'dragon' && (
+      {!fullCardSrc && card.kind === 'dragon' && (
         <>
           <div className="font-bold text-xs tracking-tight text-[#fff1b5]">Dragon</div>
           <div className="flex items-center justify-center flex-1">
@@ -237,7 +269,7 @@ export function CardView({
         </>
       )}
 
-      {card.kind === 'snake' && (
+      {!fullCardSrc && card.kind === 'snake' && (
         <>
           <div className="font-bold text-xs tracking-tight">Snake</div>
           <div className="flex items-center justify-center flex-1">
@@ -250,7 +282,7 @@ export function CardView({
         </>
       )}
 
-      {card.kind === 'special' && meta && (
+      {!fullCardSrc && card.kind === 'special' && meta && (
         <>
           <div className="font-bold leading-tight text-[10px] sm:text-xs tracking-tight">
             {meta.name}

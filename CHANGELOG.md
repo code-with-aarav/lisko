@@ -19,6 +19,7 @@ All notable changes are recorded here ([Keep a Changelog](https://keepachangelog
   - *Host controls:* card history (off / finished / all), spectators, bots for absent players, stopwatch, risks per player, and kicking mid-match (the round is dealt again).
   - *Accounts:* leaderboard with clans and rivals, *Stay signed in*, optional Google sign-in, and clearing stored data.
   - *Table:* card zoom, hand sorting, last-trick peek, quick phrases, keyboard play, special-card animations, trick sweep, and richer sounds.
+  - *Artwork:* card images are served as WebP and preloaded.
   - *Podium:* superlatives, plus text and image recaps.
   - *Other:* optional GIPHY GIFs in chat and home-screen install. Round results no longer fill the screen with green or red.
   - Database migration `v4` runs automatically on the next start.
