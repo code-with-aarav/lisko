@@ -21,6 +21,7 @@ import {
 import type { FloatingReaction } from '../hooks/useGameSocket';
 import { useTableFx } from '../hooks/useTableFx';
 import { playTone } from '../sfx';
+import { CrewImage, useCrewMember } from '../crew/CrewContext';
 import { Avatar } from './Avatar';
 import { CardView, SUIT_STYLE, SuitEmblem, describeCard } from './CardView';
 import { ChatLine, GifButton } from './ChatExtras';
@@ -98,6 +99,17 @@ interface GameTableViewProps {
   onOpenPreferences?: () => void;
   onOpenSpecialCards?: () => void;
   onCopyCode?: () => void;
+}
+
+/** A player's face at the table: a friend's cartoon on their colour, or an animal avatar. */
+function SeatFace({ avatarId, lively }: { avatarId: Parameters<typeof Avatar>[0]['id']; lively: boolean }) {
+  const friend = useCrewMember(avatarId);
+  if (!friend) return <Avatar id={avatarId} size={56} className="border-0 border-r-2" />;
+  return (
+    <span className="shrink-0 w-[56px] h-[56px] flex items-end justify-center overflow-hidden border-r-2 border-ink" style={{ background: friend.color }}>
+      <CrewImage photo={friend.avatar} alt="" eager className={`h-[54px] w-auto max-w-none ${lively ? 'lk-pop' : ''}`} />
+    </span>
+  );
 }
 
 export function GameTableView({
@@ -403,18 +415,18 @@ export function GameTableView({
 
   return (
     <>
-      <div className="min-h-screen grid grid-cols-1 content-start lg:content-stretch lg:grid-cols-[360px_1fr] xl:grid-cols-[390px_1fr] bg-white text-ink">
-        {/* LEFT SIDEBAR: ROUND + PLAYERS + ROOM CHALLENGES + ROOM CHAT */}
-        <aside className="contents bg-white lg:border-r border-ink lg:flex flex-col justify-between lg:h-screen lg:sticky lg:top-0">
-          <div className="relative order-1 p-3 lg:p-5 space-y-3 lg:space-y-4 lg:overflow-y-auto">
+      <div className="min-h-screen grid grid-cols-1 content-start lg:grid-cols-[minmax(0,1fr)_320px] lg:grid-rows-[auto_minmax(0,1fr)] lg:h-screen bg-white text-ink">
+        {/* TOP: ROUND + PLAYERS. RIGHT (below the hand on a phone): ROOM CHAT */}
+        <aside className="contents">
+          <div className="relative order-1 lg:col-span-2">
             {/* Header */}
-            <div ref={menuRef} className="relative flex items-center gap-3">
+            <div ref={menuRef} className="relative flex items-center gap-3 bg-ink text-white h-[52px] px-3 pr-[120px]">
               <button
                 type="button"
                 onClick={() => setMenuOpen((v) => !v)}
                 aria-label="Room Menu"
                 aria-expanded={menuOpen}
-                className="p-1 text-ink/90 hover:text-ink cursor-pointer bg-transparent border-0"
+                className="p-1 text-white hover:text-sun cursor-pointer bg-transparent border-0"
               >
                 <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.3" strokeLinecap="round">
                   <line x1="3" y1="6" x2="21" y2="6" />
@@ -423,7 +435,7 @@ export function GameTableView({
                 </svg>
               </button>
               <div className="flex items-center gap-2 min-w-0">
-                <h1 className="font-display text-[22px] leading-none tabular">
+                <h1 className="font-display text-[22px] leading-none tabular text-white">
                   {activeRules.battleRoyale ? `Round ${game.roundNumber}` : `Round ${game.roundNumber} / ${roundCap}`}
                 </h1>
                 {options.stopwatch && game.startedAt !== undefined && (
@@ -526,7 +538,10 @@ export function GameTableView({
             )}
 
             {/* Player Cards */}
-            <div className="grid grid-cols-2 lg:grid-cols-1 gap-1.5">
+            <div
+              className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-[repeat(var(--seats),minmax(0,1fr))] gap-1 bg-ink border-y-[6px] border-ink"
+              style={{ ['--seats' as string]: Math.min(game.players.length, 8) }}
+            >
               {game.players.map((p) => {
                 const target = game.phase === 'CALLING' ? null : targetState(p);
                 const streak = exactStreak(p.roundScores);
@@ -537,19 +552,15 @@ export function GameTableView({
                   <div key={p.id} className="relative min-w-0">
                     <div
                       data-seat={p.id}
-                      className={`h-full flex items-center gap-2 lg:gap-2.5  border px-2 lg:px-2.5 py-1.5 transition-colors ${
-                        p.eliminated
-                          ? 'border-ink bg-ink/5 opacity-45 grayscale'
-                          : isTurn
-                            ? 'border-ink bg-sun lisko-turn'
-                            : 'border-ink bg-ink/5'
+                      className={`h-full flex items-center gap-2 pr-2 transition-colors ${
+                        p.eliminated ? 'bg-white opacity-45 grayscale' : isTurn ? 'bg-sun' : 'bg-white'
                       }`}
                     >
-                      <Avatar id={p.avatarId} size={38} className=" max-sm:hidden" />
+                      <SeatFace avatarId={p.avatarId} lively={isTurn} />
                       <div className="min-w-0 flex-1 space-y-0.5">
                         <div className="flex items-center justify-between gap-2">
                           <div className="flex items-center gap-1.5 min-w-0">
-                            <span className="font-bold text-[13.5px] text-ink truncate">{p.name}</span>
+                            <span className="font-black text-[15px] text-ink truncate">{p.name}</span>
                             {isMe && (
                               <span className="hidden sm:inline px-1.5 py-0.5 bg-ink/5 text-ink/70 text-[10.5px] font-bold leading-none shrink-0">
                                 You
@@ -593,7 +604,7 @@ export function GameTableView({
                           </span>
                         </div>
 
-                        <div className="flex items-center justify-between gap-2 text-[11px] tabular">
+                        <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-0.5 text-[11px] tabular">
                           {p.bid !== null || p.bidHidden ? (
                             <span className="text-ink/70 whitespace-nowrap">
                               Won <strong className="text-ink">{p.tricksWon}</strong> / Guess{' '}
@@ -647,7 +658,7 @@ export function GameTableView({
               type="button"
               onClick={() => setModal('challenges')}
               aria-label="Room challenges"
-              className="max-lg:absolute max-lg:top-[17px] max-lg:right-3 inline-flex items-center gap-1.5 text-[12.5px] font-bold text-ink/70 hover:text-ink underline underline-offset-4 bg-transparent border-0 p-0 cursor-pointer"
+              className="absolute top-0 right-0 h-[52px] px-4 inline-flex items-center gap-1.5 text-[14px] font-black bg-sun text-ink border-0 cursor-pointer"
             >
               <svg className="max-lg:hidden" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
                 <path d="M22 11.08V12a10 10 0 1 1-5.93-9.14" />
@@ -658,7 +669,7 @@ export function GameTableView({
           </div>
 
           {/* Bottom Section: Room Chat */}
-          <div className="order-3 px-5 pb-4 pt-2 border-t border-ink space-y-2.5">
+          <div className="order-3 lg:row-start-2 lg:col-start-2 lg:overflow-y-auto bg-white px-4 pb-4 pt-3 border-t-[6px] lg:border-t-0 lg:border-l-[6px] border-ink space-y-2.5">
             <div className="flex items-center gap-1">
               <button
                 type="button"
@@ -699,7 +710,7 @@ export function GameTableView({
                   Hide Logs
                 </button>
 
-                <div className="h-[140px] overflow-y-auto space-y-1 text-[12.5px] leading-snug pr-1">
+                <div className="h-[140px] lg:h-[calc(100vh-330px)] lg:min-h-[140px] overflow-y-auto space-y-1 text-[12.5px] leading-snug pr-1">
                   {feedItems.length === 0 ? (
                     <p className="text-ink/70 text-xs">No messages yet.</p>
                   ) : (
@@ -762,7 +773,7 @@ export function GameTableView({
         </aside>
 
         {/* RIGHT GAME STAGE */}
-        <div className="order-2 flex flex-col min-w-0 lg:h-screen lg:overflow-y-auto px-3 pb-4 sm:px-6 lg:p-6">
+        <div className="order-2 lg:row-start-2 lg:col-start-1 flex flex-col min-w-0 lg:overflow-y-auto px-3 pt-3 pb-4 sm:px-6">
           {!connected && (
             <div className="mb-4 bg-sun border border-ink px-3 py-1.5 text-xs text-ink text-center">
               Connection lost — reconnecting to Room {game.roomCode}…
@@ -908,7 +919,7 @@ export function GameTableView({
           <main
             ref={pileRef}
             style={{ '--glow': game.trumpColor ? TRUMP_GLOW[game.trumpColor] : '#3a3a3a' } as React.CSSProperties}
-            className={`lisko-felt relative flex-1 ${game.phase === 'CALLING' ? 'min-h-[84px]' : 'min-h-[230px]'} sm:min-h-[270px] my-3 flex flex-wrap items-center content-center justify-center gap-3 sm:gap-4 px-3 pt-6 pb-12 ${
+            className={`lisko-felt relative flex-1 ${game.phase === 'CALLING' ? 'min-h-[84px] sm:min-h-[120px]' : 'min-h-[230px] sm:min-h-[270px]'} my-3 flex flex-wrap items-center content-center justify-center gap-3 sm:gap-4 px-3 pt-6 pb-12 ${
               moment && SHAKES.has(moment.fx) ? 'lisko-quake' : ''
             }`}
           >
@@ -987,7 +998,7 @@ export function GameTableView({
 
           {/* Action / Guessing Card */}
           <div
-            className={`w-full max-w-[620px] mx-auto  overflow-hidden transition-colors ${isMyTurn && (game.phase === 'CALLING' || game.phase === 'PLAYING_TRICK') ? 'lisko-turn' : ''} ${
+            className={`w-full max-w-[900px] mx-auto border-[5px] border-ink overflow-hidden transition-colors ${isMyTurn && (game.phase === 'CALLING' || game.phase === 'PLAYING_TRICK') ? 'lisko-turn' : ''} ${
               game.phase === 'AWAITING_PROMPT'
                 ? promptThemeClass
                 : game.phase === 'TRICK_RESOLUTION'
@@ -996,7 +1007,7 @@ export function GameTableView({
                     : 'bg-hot'
                   : isMyTurn && (game.phase === 'CALLING' || game.phase === 'PLAYING_TRICK')
                     ? 'bg-hot'
-                    : 'bg-ink/5 border border-ink'
+                    : 'bg-white'
             }`}
           >
             {game.phase === 'CALLING' && isMyTurn && (
@@ -1040,7 +1051,7 @@ export function GameTableView({
                       <span className="px-1.5 py-0.5 bg-ink/70 text-[11px] font-bold tabular">{turnSeconds}s</span>
                     )}
                   </div>
-                  <div className="flex flex-wrap items-center gap-1.5">
+                  <div className="flex flex-wrap gap-[5px] bg-ink border-[5px] border-ink">
                     {Array.from({ length: (me?.handCount ?? game.roundNumber) + 1 }, (_, b) => {
                       const blocked = game.forbiddenBid === b;
                       return (
@@ -1049,10 +1060,8 @@ export function GameTableView({
                           type="button"
                           disabled={blocked}
                           onClick={() => submitGuess(b)}
-                          className={`min-w-[42px] h-[42px]  border text-[16px] font-bold tabular transition-transform enabled:hover:scale-110 enabled:active:scale-95 ${
-                            blocked
-                              ? 'border-ink bg-ink/70 text-ink/60 line-through cursor-not-allowed'
-                              : 'border-ink bg-white hover:bg-white text-ink cursor-pointer'
+                          className={`flex-1 min-w-[52px] h-[64px] sm:h-[88px] border-0 text-[36px] sm:text-[52px] font-black leading-none tabular transition-[font-stretch] duration-200 [font-stretch:75%] ${
+                            blocked ? 'bg-ink/70 text-white/60 line-through cursor-not-allowed' : 'bg-white hover:bg-sun hover:[font-stretch:140%] text-ink cursor-pointer'
                           }`}
                         >
                           {b}
@@ -1145,9 +1154,9 @@ export function GameTableView({
 
           {/* Bottom: YOUR HAND */}
           {me && (
-            <section className="pt-3 space-y-3">
+            <section className="-mx-3 sm:-mx-6 mt-3 px-3 sm:px-6 pt-3 pb-5 space-y-3 bg-hot border-y-[6px] border-ink">
               <div className="flex flex-wrap items-center gap-3">
-                <h2 className="font-display text-[20px] text-ink leading-none">Your Hand</h2>
+                <h2 className="font-display text-[24px] text-ink leading-none">Your Hand</h2>
                 {onOpenSpecialCards && (
                   <button
                     type="button"

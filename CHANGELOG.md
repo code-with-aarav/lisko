@@ -21,6 +21,7 @@ All notable changes are recorded here ([Keep a Changelog](https://keepachangelog
   - *Avatars:* cartoon avatars of the twelve friends, kept in an encrypted vault behind a group password. Skipping the password still lets anyone play.
   - *Play:* name, avatar, create and join on one screen.
   - *Lobby:* room code block, seat tiles with faces, and game mode cards.
+  - *Table:* players across the top with their faces, big guess buttons, the hand in a red tray, and the chat docked at the side.
   - *Sound:* a music loop made in the browser, and a clip slot for every big moment: drop `exact.mp3`, `miss.mp3` and so on into `apps/web/public/sounds`. Each has its own switch in Preferences.
 - **Livelier table and Chaos Rounds (`DEC-020`, `FR-059`–`FR-061`):**
   - *Chaos Rounds* (optional): a random twist every round. The new *Total Chaos* mode adds all special cards and 3 risks.
