@@ -37,7 +37,7 @@ function RuleCheckbox({
         indent ? 'pl-[25px]' : ''
       } ${disabled ? 'opacity-50 cursor-not-allowed' : 'cursor-pointer hover:opacity-95'}`}
     >
-      <span className={`pref-check mt-[1px] ${checked ? 'bg-hot' : disabled ? 'bg-ink/5' : 'bg-white'}`}>
+      <span className={`pref-check mt-[1px] ${checked ? 'bg-[#00a800]' : disabled ? 'bg-white/35' : 'bg-white'}`}>
         {checked && (
           <svg width="10" height="10" viewBox="0 0 12 12" fill="none" stroke="#fff" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
             <polyline points="2 6.5 4.8 9.2 10 3" />
@@ -45,15 +45,15 @@ function RuleCheckbox({
         )}
       </span>
       <span className="flex flex-col gap-0.5 min-w-0">
-        <span className="flex items-center gap-2 text-[14px] font-bold text-ink leading-tight">
+        <span className="flex items-center gap-2 text-[14px] font-bold text-white leading-tight">
           {label}
           {badge && (
-            <span className="px-1.5 py-0.5 border border-ink text-ink text-[10px] font-semibold leading-none">
+            <span className="px-1.5 py-0.5 rounded-[2px] border border-[#00a800] text-[#00c400] text-[10px] font-semibold leading-none">
               {badge}
             </span>
           )}
         </span>
-        <span className="block text-[12.5px] leading-snug text-ink/70">{description}</span>
+        <span className="block text-[12.5px] leading-snug text-[#b8b8b8]">{description}</span>
       </span>
     </button>
   );
@@ -86,16 +86,16 @@ export function LobbySpecialRules({
   const bitterEndRounds = Math.floor(totalDeckSize / playerCountSafe);
 
   return (
-    <section id="lobby-special-rules" className="max-w-[780px] flex flex-col gap-5 border-t border-dotted border-ink pt-8">
+    <section id="lobby-special-rules" className="max-w-[780px] flex flex-col gap-5 border-t border-dotted border-white/25 pt-8">
       <div>
-        <h3 className="font-display text-[20px] text-ink leading-tight">Special Rules</h3>
-        <p className="text-[13.5px] text-ink/70 mt-1">
+        <h3 className="font-display text-[20px] uppercase text-white leading-tight">Special Rules</h3>
+        <p className="text-[13.5px] text-[#c5c5c5] mt-1">
           {isHost ? 'Click on the rules you want to enable for this game.' : 'Only the host can change special rules.'}
         </p>
       </div>
 
       {/* Host-only Room Controls: Lock Room & Max Players */}
-      <div className=" border border-ink bg-ink/5 px-4 py-4 flex flex-col">
+      <div className="rounded-[5px] border border-white/15 bg-white/[0.03] px-4 py-4 flex flex-col">
         <RuleCheckbox
           checked={settings.locked}
           disabled={!isHost}
@@ -104,12 +104,12 @@ export function LobbySpecialRules({
           onToggle={() => onUpdateSettings({ ...settings, locked: !settings.locked })}
         />
 
-        <div className="h-px bg-ink/5 my-4" />
+        <div className="h-px bg-white/10 my-4" />
 
         <div className="flex flex-wrap items-center justify-between gap-4 pl-[25px]">
           <div className={`flex flex-col gap-0.5 min-w-0 ${!isHost ? 'opacity-50' : ''}`}>
-            <div className="text-[14px] font-bold text-ink leading-tight">Max players</div>
-            <div className="text-[12.5px] leading-snug text-ink/70">Cap room size between {Math.max(2, playerCount)} and 6 seats.</div>
+            <div className="text-[14px] font-bold text-white leading-tight">Max players</div>
+            <div className="text-[12.5px] leading-snug text-[#b8b8b8]">Cap room size between {Math.max(2, playerCount)} and 6 seats.</div>
           </div>
           <div className="flex items-center gap-1.5 shrink-0">
             {[2, 3, 4, 5, 6].map((n) => {
@@ -121,10 +121,10 @@ export function LobbySpecialRules({
                   type="button"
                   disabled={disabled}
                   onClick={() => onUpdateSettings({ ...settings, maxPlayers: n })}
-                  className={`w-8 h-8  border text-[12px] font-bold tabular ${
+                  className={`w-8 h-8 rounded-[4px] border text-[12px] font-bold tabular ${
                     active
-                      ? 'bg-hot border-ink text-ink'
-                      : 'bg-transparent border-ink text-ink/70 hover:border-ink'
+                      ? 'bg-[#00a800] border-[#00a800] text-white'
+                      : 'bg-transparent border-white/25 text-[#d4d4d4] hover:border-white/60'
                   } ${disabled ? 'opacity-40 cursor-not-allowed' : 'cursor-pointer'}`}
                 >
                   {n}
@@ -135,12 +135,12 @@ export function LobbySpecialRules({
         </div>
       </div>
 
-      <div className=" border border-ink bg-ink/5 px-4 py-4 flex flex-col gap-4">
-        <h4 className="text-[14px] font-bold text-ink">Table options</h4>
+      <div className="rounded-[5px] border border-white/15 bg-white/[0.03] px-4 py-4 flex flex-col gap-4">
+        <h4 className="text-[14px] font-bold uppercase text-white">Table options</h4>
         <div className="flex flex-wrap items-center justify-between gap-3 pl-[25px]">
           <div className={`flex flex-col gap-0.5 min-w-0 max-w-[400px] ${!isHost ? 'opacity-50' : ''}`}>
-            <div className="text-[14px] font-bold text-ink leading-tight">Card history</div>
-            <div className="text-[12.5px] leading-snug text-ink/70">
+            <div className="text-[14px] font-bold text-white leading-tight">Card history</div>
+            <div className="text-[12.5px] leading-snug text-[#b8b8b8]">
               Which rounds players may look back at. &ldquo;All&rdquo; includes the round in play, so it allows card counting.
             </div>
           </div>
@@ -152,8 +152,8 @@ export function LobbySpecialRules({
                 aria-pressed={options.history === id}
                 disabled={!isHost}
                 onClick={() => updateOptions({ history: id })}
-                className={`px-3 h-8  border text-[12px] font-bold ${
-                  options.history === id ? 'bg-hot border-ink text-ink' : 'bg-transparent border-ink text-ink/70 hover:border-ink'
+                className={`px-3 h-8 rounded-[4px] border text-[12px] font-bold ${
+                  options.history === id ? 'bg-[#00a800] border-[#00a800] text-white' : 'bg-transparent border-white/25 text-[#d4d4d4] hover:border-white/60'
                 } ${isHost ? 'cursor-pointer' : 'cursor-not-allowed opacity-50'}`}
               >
                 {label}
@@ -191,7 +191,7 @@ export function LobbySpecialRules({
           label="Guess restriction"
           description={
             <>
-              Enabled by default. When enabled, <strong className="text-ink">starting with Round 2</strong>, the last guessing player cannot make all guesses sum to the cards dealt.
+              Enabled by default. When enabled, <strong className="text-white">starting with Round 2</strong>, the last guessing player cannot make all guesses sum to the cards dealt.
             </>
           }
           onToggle={() => onUpdateRules({ guessRestriction: !rules.guessRestriction })}
@@ -205,7 +205,7 @@ export function LobbySpecialRules({
           onToggle={() => onUpdateRules({ pointsForChallenges: !rules.pointsForChallenges })}
         />
 
-        <div className="h-px bg-ink/5 my-1" />
+        <div className="h-px bg-white/15 my-1" />
 
         <RuleCheckbox
           checked={rules.battleRoyale}
@@ -214,7 +214,7 @@ export function LobbySpecialRules({
           badge="New"
           description={
             <>
-              Every player has 3 lives. Wrong guess costs 1 life. <strong className="text-ink">Last player standing wins!</strong> (Disables: Teams, Risk It!, Twister, Until The Bitter End)
+              Every player has 3 lives. Wrong guess costs 1 life. <strong className="text-white">Last player standing wins!</strong> (Disables: Teams, Risk It!, Twister, Until The Bitter End)
             </>
           }
           onToggle={() => onUpdateRules({ battleRoyale: !rules.battleRoyale })}
@@ -237,24 +237,24 @@ export function LobbySpecialRules({
         />
 
         <div className={`flex flex-wrap items-center justify-between gap-3 pl-[50px] ${riskDisabled ? 'opacity-50' : ''}`}>
-          <span className="text-[13.5px] font-bold text-ink">Risks per player, per game</span>
+          <span className="text-[13.5px] font-bold text-white">Risks per player, per game</span>
           <div className="flex items-center gap-2">
             <button
               type="button"
               aria-label="Fewer risks"
               disabled={riskDisabled || riskLimit <= 1}
               onClick={() => onUpdateRules({ riskItLimit: riskLimit - 1 })}
-              className="w-8 h-8 border border-ink text-ink font-bold cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
+              className="w-8 h-8 rounded-[4px] border border-white/25 text-white font-bold cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
             >
               −
             </button>
-            <span className="w-6 text-center text-[14px] font-bold tabular text-ink" aria-label="Risks per player">{riskLimit}</span>
+            <span className="w-6 text-center text-[14px] font-bold tabular text-white" aria-label="Risks per player">{riskLimit}</span>
             <button
               type="button"
               aria-label="More risks"
               disabled={riskDisabled || riskLimit >= MAX_RISK_IT_LIMIT}
               onClick={() => onUpdateRules({ riskItLimit: riskLimit + 1 })}
-              className="w-8 h-8 border border-ink text-ink font-bold cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
+              className="w-8 h-8 rounded-[4px] border border-white/25 text-white font-bold cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
             >
               +
             </button>
@@ -306,18 +306,18 @@ export function LobbySpecialRules({
           description={
             <>
               Instead of stopping at Round 10, play until the deck runs out ({totalDeckSize} / {playerCountSafe} ={' '}
-              <strong className="text-ink">{bitterEndRounds} rounds</strong>).
+              <strong className="text-white">{bitterEndRounds} rounds</strong>).
             </>
           }
           onToggle={() => onUpdateRules({ untilTheBitterEnd: !rules.untilTheBitterEnd })}
         />
 
-        <div className="h-px bg-ink/5 my-1" />
+        <div className="h-px bg-white/15 my-1" />
 
         <div className="flex flex-wrap items-center justify-between gap-4">
           <div className={`flex flex-col gap-0.5 min-w-0 ${!isHost ? 'opacity-50' : ''}`}>
-            <div className="text-[14px] font-bold text-ink leading-tight">Turn timer</div>
-            <p className="text-[12.5px] leading-snug text-ink/70">
+            <div className="text-[14px] font-bold text-white leading-tight">Turn timer</div>
+            <p className="text-[12.5px] leading-snug text-[#b8b8b8]">
               Auto-guess or auto-play a legal card if a player runs out of time.
             </p>
           </div>
@@ -330,10 +330,10 @@ export function LobbySpecialRules({
                   type="button"
                   disabled={!isHost}
                   onClick={() => onUpdateSettings({ ...settings, turnTimerSeconds: secs })}
-                  className={`px-3 h-8  border text-[12px] font-bold uppercase tabular ${
+                  className={`px-3 h-8 rounded-[4px] border text-[12px] font-bold uppercase tabular ${
                     active
-                      ? 'bg-hot border-ink text-ink'
-                      : 'bg-transparent border-ink text-ink/70 hover:border-ink'
+                      ? 'bg-[#00a800] border-[#00a800] text-white'
+                      : 'bg-transparent border-white/25 text-[#d4d4d4] hover:border-white/60'
                   } ${isHost ? 'cursor-pointer' : 'cursor-not-allowed opacity-50'}`}
                 >
                   {secs === 0 ? 'Off' : `${secs}s`}

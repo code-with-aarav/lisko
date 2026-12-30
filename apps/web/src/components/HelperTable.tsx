@@ -91,22 +91,22 @@ export function HelperTable({
   ];
 
   return (
-    <div className="space-y-3 text-ink/70">
-      <div className="text-[13px] text-ink/70 tabular">
+    <div className="space-y-3 text-[#222]">
+      <div className="text-[13px] text-[#555] tabular">
         {game.deckCount} card(s) remaining in the deck.
       </div>
 
       <table className="w-full border-collapse text-[12.5px]">
         <thead>
-          <tr className="text-ink/70 border-b border-ink">
+          <tr className="text-[#666] border-b border-[#e5e5e5]">
             <th className="text-left py-1.5 pr-3 font-medium w-[132px]">Card</th>
             <th className="text-left py-1.5 font-medium">Played this round</th>
           </tr>
         </thead>
         <tbody>
           {rows.map((r) => (
-            <tr key={r.key} className="border-b border-ink">
-              <td className="py-[5px] pr-3 text-ink/70 whitespace-nowrap">{r.label}</td>
+            <tr key={r.key} className="border-b border-[#efefef]">
+              <td className="py-[5px] pr-3 text-[#222] whitespace-nowrap">{r.label}</td>
               <td className="py-[5px]">
                 {r.total > 0 && (
                   <div
@@ -117,7 +117,7 @@ export function HelperTable({
                       <span
                         key={i}
                         style={{ backgroundColor: i < r.played ? r.color : '#e2e2e2' }}
-                        className="h-[5px] flex-1 "
+                        className="h-[5px] flex-1 rounded-[1px]"
                       />
                     ))}
                   </div>
@@ -133,7 +133,7 @@ export function HelperTable({
           <button
             type="button"
             onClick={onOpenRules}
-            className="inline-flex items-center gap-1.5 text-[13px] font-bold text-ink/70 hover:text-ink bg-transparent border-0 p-0 cursor-pointer"
+            className="inline-flex items-center gap-1.5 text-[13px] font-bold text-[#111] hover:text-[#00a800] bg-transparent border-0 p-0 cursor-pointer"
           >
             <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.1" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
               <circle cx="12" cy="12" r="10" />
@@ -142,9 +142,9 @@ export function HelperTable({
             Rules of Lisko
           </button>
         )}
-        <p className="text-[11.5px] leading-snug text-ink/70">
-          <strong className="font-bold text-ink/70">Tip:</strong> Use CTRL (or ⌘) and{' '}
-          <span className="inline-flex items-center justify-center px-1 border border-ink text-[10px] leading-tight">
+        <p className="text-[11.5px] leading-snug text-[#444]">
+          <strong className="font-bold text-[#111]">Tip:</strong> Use CTRL (or ⌘) and{' '}
+          <span className="inline-flex items-center justify-center px-1 border border-[#999] rounded-[2px] text-[10px] leading-tight">
             −
           </span>{' '}
           to Zoom Out, if you need more space for cards and players.

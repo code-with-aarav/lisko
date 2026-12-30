@@ -64,10 +64,10 @@ export function UsedDeckPreview({ deck, totalDeckSize }: UsedDeckPreviewProps) {
   return (
     <div className="space-y-5">
       <div>
-        <h3 className="font-display text-[20px] text-ink leading-tight tabular">
+        <h3 className="font-display text-[20px] uppercase text-white leading-tight tabular">
           Used Deck: {totalDeckSize} Cards
         </h3>
-        <p className="text-[13.5px] text-ink/70 mt-1">
+        <p className="text-[13.5px] text-[#c5c5c5] mt-1">
           You can always hover over cards to see their effects.
         </p>
       </div>
@@ -120,7 +120,7 @@ export function UsedDeckPreview({ deck, totalDeckSize }: UsedDeckPreviewProps) {
                       key={`${suit}-${value}`}
                       style={{ top: idx * stepY, zIndex: value }}
                       title={`${suit[0]!.toUpperCase() + suit.slice(1)} ${value}`}
-                      className={`absolute left-0 w-[78px] h-[112px] border border-ink bg-white px-2 py-1 flex flex-col justify-between transition-transform hover:-translate-y-1 hover:!z-50 cursor-default ${STACK_SUIT_TEXT[suit]}`}
+                      className={`absolute left-0 w-[78px] h-[112px] rounded-[6px] border border-black/15 bg-white px-2 py-1 flex flex-col justify-between transition-transform hover:-translate-y-1 hover:!z-50 cursor-default ${STACK_SUIT_TEXT[suit]}`}
                     >
                       <span className="text-[12px] font-bold leading-none tabular">{value}</span>
                       <div className="flex-1 flex items-center justify-center">
