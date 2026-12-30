@@ -46,10 +46,10 @@ export function ChaosReveal({ game, muted }: { game: SanitizedGameState; muted: 
   return (
     <div className="absolute inset-0 z-30 flex items-center justify-center pointer-events-none" role={shown.landed ? 'status' : undefined}>
       <div className={`lisko-chaos ${shown.landed ? 'lisko-chaos-landed' : ''}`}>
-        <span className="text-[11px] font-bold text-ink">Chaos round</span>
+        <span className="text-[11px] font-bold uppercase tracking-[3px] text-[#ffdd00]">Chaos round</span>
         <span className="text-[50px] leading-none" aria-hidden="true">{t.icon}</span>
-        <span className="font-display text-[22px] sm:text-[30px] leading-none">{t.name}</span>
-        <span className="text-[12.5px] text-ink/85 max-w-[260px] min-h-[34px]">{shown.landed ? t.desc : ''}</span>
+        <span className="font-display text-[22px] sm:text-[30px] uppercase leading-none">{t.name}</span>
+        <span className="text-[12.5px] text-white/85 max-w-[260px] min-h-[34px]">{shown.landed ? t.desc : ''}</span>
       </div>
     </div>
   );

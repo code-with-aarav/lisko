@@ -114,13 +114,13 @@ export function HomeSections({ colorblindMode, onCreateRoom }: HomeSectionsProps
       {/* SECTION 2: Game preview + pitch */}
       <section className="grid grid-cols-1 lg:grid-cols-[1.08fr_0.92fr] items-center gap-10 lg:gap-14">
         {/* Original UI preview card (no external screenshot copied) */}
-        <div className=" overflow-hidden bg-white text-ink/70 shadow-[0_20px_50px_rgba(0,0,0,0.55)] border border-ink aspect-[16/10] grid grid-cols-[31%_69%] select-none text-[9px] sm:text-[10px]">
+        <div className="rounded-[12px] overflow-hidden bg-white text-[#1a1a1a] shadow-[0_20px_50px_rgba(0,0,0,0.55)] border border-[#2a2a2a] aspect-[16/10] grid grid-cols-[31%_69%] select-none text-[9px] sm:text-[10px]">
           {/* Left mock sidebar */}
-          <div className="border-r border-ink flex flex-col justify-between p-2.5 bg-[#fafafa]">
+          <div className="border-r border-[#e5e5e5] flex flex-col justify-between p-2.5 bg-[#fafafa]">
             <div className="space-y-2">
-              <div className="flex items-center justify-between text-[8px] sm:text-[9px] font-bold text-ink/70">
+              <div className="flex items-center justify-between text-[8px] sm:text-[9px] font-bold tracking-wide text-[#555]">
                 <span>ROUND 2 / 10</span>
-                <span className="text-ink">LIVE</span>
+                <span className="text-[#00a800]">LIVE</span>
               </div>
               {[
                 { name: 'You', sub: 'Guessed 2 · Won 0', score: '+30', active: true },
@@ -129,22 +129,22 @@ export function HomeSections({ colorblindMode, onCreateRoom }: HomeSectionsProps
               ].map((pl) => (
                 <div
                   key={pl.name}
-                  className={` border px-1.5 py-1 flex items-center justify-between gap-1 ${
-                    pl.active ? 'border-ink bg-[#f1fde9]' : 'border-ink bg-white'
+                  className={`rounded border px-1.5 py-1 flex items-center justify-between gap-1 ${
+                    pl.active ? 'border-[#00a800] bg-[#f1fde9]' : 'border-[#e0e0e0] bg-white'
                   }`}
                 >
                   <div className="min-w-0">
                     <div className="font-bold truncate">{pl.name}</div>
-                    <div className="text-[7px] sm:text-[8px] text-ink/70 truncate">{pl.sub}</div>
+                    <div className="text-[7px] sm:text-[8px] text-[#666] truncate">{pl.sub}</div>
                   </div>
                   <div className="text-[8px] font-bold tabular shrink-0">{pl.score}</div>
                 </div>
               ))}
             </div>
             <div className="space-y-1">
-              <div className="h-1.5 w-3/4 bg-[#e4e4e4] " />
-              <div className="h-1.5 w-2/3 bg-[#e4e4e4] " />
-              <div className="mt-1.5 bg-white text-ink text-[7px] font-bold text-center py-0.5">
+              <div className="h-1.5 w-3/4 bg-[#e4e4e4] rounded" />
+              <div className="h-1.5 w-2/3 bg-[#e4e4e4] rounded" />
+              <div className="mt-1.5 rounded bg-[#1a1a1a] text-white text-[7px] font-bold text-center py-0.5">
                 PRIVATE ROOM
               </div>
             </div>
@@ -154,42 +154,42 @@ export function HomeSections({ colorblindMode, onCreateRoom }: HomeSectionsProps
           <div className="p-3 flex flex-col justify-between bg-white">
             <div className="flex items-start justify-between gap-2">
               <div className="space-y-1.5">
-                <div className="text-[8px] font-bold text-ink/70">The Pile</div>
+                <div className="text-[8px] font-bold tracking-wider uppercase text-[#666]">The Pile</div>
                 <div className="flex gap-2">
-                  <div className="w-11 h-16 sm:w-14 sm:h-20 border border-ink bg-[#d93d3d] text-ink p-1 flex flex-col justify-between shadow-sm">
+                  <div className="w-11 h-16 sm:w-14 sm:h-20 rounded border border-[#f1a0a0] bg-[#d93d3d] text-white p-1 flex flex-col justify-between shadow-sm">
                     <span className="font-bold text-[10px]">6</span>
                     <span className="self-center text-sm">♦</span>
                   </div>
-                  <div className="w-11 h-16 sm:w-14 sm:h-20 border border-ink bg-[#2b2038] text-ink p-1 flex flex-col justify-between shadow-sm">
+                  <div className="w-11 h-16 sm:w-14 sm:h-20 rounded border border-[#c4b5fd] bg-[#2b2038] text-[#e9d5ff] p-1 flex flex-col justify-between shadow-sm">
                     <span className="font-bold text-[7px]">Snake</span>
                     <span className="self-center text-sm">〜</span>
                   </div>
                 </div>
               </div>
               <div className="text-right space-y-1.5">
-                <div className="text-[8px] font-bold text-ink/70">Trump</div>
-                <div className="w-11 h-16 sm:w-14 sm:h-20 border border-ink bg-hot text-ink p-1 flex flex-col items-center justify-center shadow-sm">
+                <div className="text-[8px] font-bold tracking-wider uppercase text-[#666]">Trump</div>
+                <div className="w-11 h-16 sm:w-14 sm:h-20 rounded border border-[#7ee66a] bg-[#00a800] text-white p-1 flex flex-col items-center justify-center shadow-sm">
                   <span className="text-sm font-bold">⬡</span>
-                  <span className="text-[7px] font-bold ">Green</span>
+                  <span className="text-[7px] font-bold uppercase">Green</span>
                 </div>
               </div>
             </div>
 
             <div className="flex items-end justify-between gap-2 pt-2">
               <div className="space-y-1">
-                <div className="inline-block bg-hot text-ink font-bold text-[8px] px-2 py-0.5 ">
+                <div className="inline-block bg-[#00a800] text-white font-bold text-[8px] px-2 py-0.5 rounded-[2px]">
                   Your turn to play a card.
                 </div>
-                <div className="text-[7px] font-bold text-ink/70">Your Hand (1)</div>
-                <div className="w-10 h-14 sm:w-12 sm:h-16 border border-ink bg-[#f4d348] text-ink p-1 flex flex-col justify-between shadow">
+                <div className="text-[7px] font-bold uppercase text-[#666]">Your Hand (1)</div>
+                <div className="w-10 h-14 sm:w-12 sm:h-16 rounded border border-[#ffe985] bg-[#f4d348] text-[#3b2f05] p-1 flex flex-col justify-between shadow">
                   <span className="font-bold text-[9px]">7</span>
                   <span className="self-center text-xs">✦</span>
                 </div>
               </div>
-              <div className="text-right text-[7px] text-ink/70 space-y-1">
-                <div className="font-bold text-ink/70 ">Room Status</div>
+              <div className="text-right text-[7px] text-[#777] space-y-1">
+                <div className="font-bold text-[#333] uppercase">Room Status</div>
                 <div>Random trump · No hook in R1</div>
-                <div className=" bg-white text-ink font-bold px-2 py-1 inline-block">
+                <div className="rounded bg-[#151515] text-white font-bold px-2 py-1 inline-block">
                   18 Specials Ready
                 </div>
               </div>
@@ -199,27 +199,27 @@ export function HomeSections({ colorblindMode, onCreateRoom }: HomeSectionsProps
 
         {/* Right pitch copy */}
         <div className="space-y-5">
-          <h2 className="font-display text-[28px] sm:text-[36px] leading-[1.14] text-ink ">
+          <h2 className="font-display text-[28px] sm:text-[36px] leading-[1.14] text-white uppercase tracking-[0.4px]">
             A GAME WHERE BEING RIGHT
             <br />
             ACTUALLY MATTERS
           </h2>
-          <div className="space-y-4 text-[15px] leading-[1.65] text-ink/70">
+          <div className="space-y-4 text-[15px] leading-[1.65] text-[#d4d4d4]">
             <p>
               In Lisko, you are not the only one who wants to win piles exactly as many times as they predicted. Earn points by guessing correctly, and stay sharp every round!
             </p>
             <p>
               Mess with other players&apos; predictions by stealing their cards with{' '}
-              <strong className="text-ink">Raccoons</strong>, transforming their Dragons into Snakes with{' '}
-              <strong className="text-ink">Lizard Wizards</strong>, or ambushing their cards with{' '}
-              <strong className="text-ink">Crocodiles</strong>!
+              <strong className="text-white">Raccoons</strong>, transforming their Dragons into Snakes with{' '}
+              <strong className="text-white">Lizard Wizards</strong>, or ambushing their cards with{' '}
+              <strong className="text-white">Crocodiles</strong>!
             </p>
             <p>But beware, some can even backfire!</p>
           </div>
           <button
             type="button"
             onClick={onCreateRoom}
-            className="inline-flex items-center gap-2 px-[22px] py-[13px] text-[14px] font-bold bg-hot hover:bg-hot text-ink cursor-pointer transition-colors"
+            className="inline-flex items-center gap-2 px-[22px] py-[13px] text-[14px] font-bold tracking-[0.4px] rounded-[5px] uppercase bg-[#00a800] hover:bg-[#00c400] text-white cursor-pointer transition-colors"
           >
             CREATE A ROOM
             <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
@@ -233,17 +233,17 @@ export function HomeSections({ colorblindMode, onCreateRoom }: HomeSectionsProps
       {/* SECTION 3: LEARN IN 2 MINUTES */}
       <section id="learn" className="scroll-mt-10 space-y-6">
         <div className="flex items-center gap-2.5">
-          <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" className="text-ink shrink-0">
+          <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" className="text-white shrink-0">
             <circle cx="12" cy="12" r="10" />
             <polygon points="10 8 16 12 10 16 10 8" fill="currentColor" />
           </svg>
-          <h2 className="font-display text-[26px] sm:text-[32px] text-ink ">
+          <h2 className="font-display text-[26px] sm:text-[32px] text-white uppercase tracking-[0.4px]">
             LEARN IN 2 MINUTES
           </h2>
         </div>
 
         <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-          <div className="aspect-video border border-ink bg-white overflow-hidden">
+          <div className="aspect-video rounded-[4px] border border-white/80 bg-black overflow-hidden">
             <iframe
               className="w-full h-full"
               src="https://www.youtube.com/embed/QE1kOM_m-gc"
@@ -255,7 +255,7 @@ export function HomeSections({ colorblindMode, onCreateRoom }: HomeSectionsProps
             />
           </div>
 
-          <div className="aspect-video border border-ink bg-white overflow-hidden">
+          <div className="aspect-video rounded-[4px] border border-white/80 bg-black overflow-hidden">
             <iframe
               className="w-full h-full"
               src="https://www.youtube.com/embed/2Q2xjB7o5ak"
@@ -271,19 +271,19 @@ export function HomeSections({ colorblindMode, onCreateRoom }: HomeSectionsProps
 
       {/* SECTION 4: 3×3 FEATURES GRID */}
       <section className="space-y-8">
-        <h2 className="font-display text-[26px] sm:text-[32px] text-ink ">
+        <h2 className="font-display text-[26px] sm:text-[32px] text-white uppercase tracking-[0.4px]">
           FEATURES
         </h2>
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-x-10 gap-y-10">
           {FEATURES.map((f) => (
             <div key={f.title} className="space-y-3">
-              <div className="w-12 h-12 bg-[#1c1c1c] flex items-center justify-center text-ink">
+              <div className="w-12 h-12 rounded-[6px] bg-[#1c1c1c] flex items-center justify-center text-[#00a800]">
                 <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
                   {f.icon}
                 </svg>
               </div>
-              <h3 className="font-display text-[17px] text-ink ">{f.title}</h3>
-              <p className="text-[14.5px] leading-[1.6] text-ink/70">{f.body}</p>
+              <h3 className="font-display text-[17px] text-white uppercase tracking-[0.4px]">{f.title}</h3>
+              <p className="text-[14.5px] leading-[1.6] text-[#c7c7c7]">{f.body}</p>
             </div>
           ))}
         </div>
@@ -291,7 +291,7 @@ export function HomeSections({ colorblindMode, onCreateRoom }: HomeSectionsProps
 
       {/* SECTION 5: SPECIAL CARDS (18) — Compact card grid */}
       <section id="special-cards" className="scroll-mt-10 space-y-6">
-        <h2 className="font-display text-[26px] sm:text-[32px] text-ink ">
+        <h2 className="font-display text-[26px] sm:text-[32px] text-white uppercase tracking-[0.4px]">
           SPECIAL CARDS
         </h2>
         <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-5 lg:grid-cols-6 xl:grid-cols-9 gap-x-3.5 gap-y-7">
@@ -305,8 +305,8 @@ export function HomeSections({ colorblindMode, onCreateRoom }: HomeSectionsProps
                   colorblindMode={colorblindMode}
                 />
                 <div className="space-y-1">
-                  <h3 className="text-[12.5px] font-bold text-ink leading-tight">{meta.name}</h3>
-                  <p className="text-[11px] leading-[1.4] text-ink/70">{meta.summary}</p>
+                  <h3 className="text-[12.5px] font-bold text-white leading-tight">{meta.name}</h3>
+                  <p className="text-[11px] leading-[1.4] text-[#b5b5b5]">{meta.summary}</p>
                 </div>
               </div>
             );
@@ -315,18 +315,18 @@ export function HomeSections({ colorblindMode, onCreateRoom }: HomeSectionsProps
       </section>
 
       {/* SECTION 7: ABOUT */}
-      <section id="about" className="scroll-mt-10 border-t border-ink pt-14 space-y-5">
-        <h2 className="font-display text-[26px] sm:text-[32px] text-ink ">
+      <section id="about" className="scroll-mt-10 border-t border-[#262626] pt-14 space-y-5">
+        <h2 className="font-display text-[26px] sm:text-[32px] text-white uppercase tracking-[0.4px]">
           ABOUT
         </h2>
-        <div className="space-y-3 text-[15px] leading-[1.65] text-ink/70 max-w-[680px]">
+        <div className="space-y-3 text-[15px] leading-[1.65] text-[#d4d4d4] max-w-[680px]">
           <p>
-            <strong className="text-ink">Lisko</strong> (Finnish for &quot;Lizard&quot;) is a private, invite-only online card game for 2 to 6 players built for friends.
+            <strong className="text-white">Lisko</strong> (Finnish for &quot;Lizard&quot;) is a private, invite-only online card game for 2 to 6 players built for friends.
           </p>
-          <p className="text-ink/70">
+          <p className="text-[#b0b0b0]">
             Rooms use 6-letter private room codes — no public room directory, and an authoritative server game engine keeps every player&apos;s hand, deck order, and hidden cards strictly private.
           </p>
-          <p className="text-[13px] text-ink/70 pt-2">
+          <p className="text-[13px] text-[#8a8a8a] pt-2">
             10 rounds · Random trump each round · 60-card default deck (102 with all 18 special cards enabled).
           </p>
         </div>

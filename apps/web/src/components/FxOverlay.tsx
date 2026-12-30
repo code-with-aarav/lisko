@@ -35,13 +35,13 @@ export function FxOverlay({ moment }: { moment: TableMoment | null }) {
       ))}
       <div className="lisko-fx-badge">
         <span className="lisko-fx-icon" aria-hidden="true">{look.icon}</span>
-        <span className="font-display text-[22px] sm:text-[30px] leading-none">{look.title}</span>
+        <span className="font-display text-[22px] sm:text-[30px] uppercase leading-none">{look.title}</span>
         {moment.fx === 'komodo' && moment.count ? (
-          <span className="font-display text-[26px] sm:text-[36px] leading-none text-ink">
+          <span className="font-display text-[26px] sm:text-[36px] leading-none text-[#ffdd00]">
             +{moment.count} trick{moment.count === 1 ? '' : 's'}
           </span>
         ) : (
-          look.note && <span className="text-[12.5px] text-ink/85">{look.note}</span>
+          look.note && <span className="text-[12.5px] text-white/85">{look.note}</span>
         )}
       </div>
     </div>

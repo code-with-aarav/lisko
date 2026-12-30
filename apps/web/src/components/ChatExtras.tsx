@@ -6,12 +6,12 @@ const gifUrl = (id: string) => `https://media.giphy.com/media/${id}/200w.gif`;
 
 export function ChatLine({ message }: { message: Pick<RoomChatMessage, 'senderName' | 'text' | 'gifId' | 'spectator'> }) {
   return (
-    <div className="text-ink break-words">
-      <strong className="text-ink">{message.senderName}</strong>
-      {message.spectator && <span className="text-[10.5px] text-ink/70"> (watching)</span>}
-      <strong className="text-ink">:</strong> {message.text}
+    <div className="text-white break-words">
+      <strong className="text-[#00c400]">{message.senderName}</strong>
+      {message.spectator && <span className="text-[10.5px] text-[#9a9a9a]"> (watching)</span>}
+      <strong className="text-[#00c400]">:</strong> {message.text}
       {message.gifId && (
-        <img src={gifUrl(message.gifId)} alt="GIF" loading="lazy" className="mt-1 max-w-[160px] max-h-[130px] " />
+        <img src={gifUrl(message.gifId)} alt="GIF" loading="lazy" className="mt-1 max-w-[160px] max-h-[130px] rounded-[4px]" />
       )}
     </div>
   );
@@ -53,12 +53,12 @@ export function GifButton({ onPick }: { onPick: (gifId: string) => void }) {
         onClick={() => setOpen((v) => !v)}
         aria-label="Send a GIF"
         aria-expanded={open}
-        className="px-1.5 py-1 border border-ink hover:border-ink text-[10px] font-bold leading-none text-ink cursor-pointer bg-transparent"
+        className="px-1.5 py-1 rounded-[3px] border border-white/40 hover:border-white text-[10px] font-bold leading-none text-white cursor-pointer bg-transparent"
       >
         GIF
       </button>
       {open && (
-        <div role="dialog" aria-label="GIF search" className="absolute bottom-full left-0 right-0 z-50 mb-2 border border-ink bg-white p-2 space-y-2 shadow-[6px_6px_0_#0A0A0A]">
+        <div role="dialog" aria-label="GIF search" className="absolute bottom-full left-0 right-0 z-50 mb-2 rounded-[5px] border border-white/20 bg-[#1a1a1a] p-2 space-y-2 shadow-2xl">
           <input
             autoFocus
             value={query}
@@ -70,7 +70,7 @@ export function GifButton({ onPick }: { onPick: (gifId: string) => void }) {
             maxLength={50}
             placeholder="Search GIFs…"
             aria-label="Search GIFs"
-            className="w-full border border-ink bg-ink/70 px-2.5 py-1.5 text-[12.5px] text-ink focus:outline-none focus:border-ink"
+            className="w-full rounded-[4px] border border-white/25 bg-black/40 px-2.5 py-1.5 text-[12.5px] text-white focus:outline-none focus:border-[#00a800]"
           />
           <div className="grid grid-cols-3 gap-1.5 max-h-[190px] overflow-y-auto">
             {results.map((g) => (
@@ -81,13 +81,13 @@ export function GifButton({ onPick }: { onPick: (gifId: string) => void }) {
                   onPick(g.id);
                   setOpen(false);
                 }}
-                className="cursor-pointer overflow-hidden border-0 p-0 bg-ink/5"
+                className="cursor-pointer rounded-[3px] overflow-hidden border-0 p-0 bg-white/5"
               >
                 <img src={gifUrl(g.id)} alt={g.title} loading="lazy" className="w-full h-[70px] object-cover" />
               </button>
             ))}
           </div>
-          <p className="text-[10px] text-ink/70">{error ?? 'Powered by GIPHY'}</p>
+          <p className="text-[10px] text-[#9a9a9a]">{error ?? 'Powered by GIPHY'}</p>
         </div>
       )}
     </>

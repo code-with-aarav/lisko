@@ -1,11 +1,11 @@
+import { useState, type FormEvent } from 'react';
 import { AVATAR_IDS, type AvatarId } from '@lisko/shared';
 import { CrewImage, useCrew, useCrewMember } from '../crew/CrewContext';
 
+type Meta = { label: string; bg: string; fg: string };
 const isCrewId = (id: AvatarId) => id.startsWith('crew_');
 
-const AVATAR_META: Partial<Record<AvatarId, { label: string; bg: string; fg: string }>> & {
-  chameleon: { label: string; bg: string; fg: string };
-} = {
+const AVATAR_META: Partial<Record<AvatarId, Meta>> & { chameleon: Meta } = {
   chameleon: { label: 'Chameleon', bg: '#d877af', fg: '#ffffff' },
   raccoon: { label: 'Raccoon', bg: '#c66230', fg: '#ffffff' },
   unicorn: { label: 'Unicorn', bg: '#e13194', fg: '#ffffff' },
@@ -126,7 +126,7 @@ export function Avatar({
   className?: string;
 }) {
   const friend = useCrewMember(id);
-  const box = `inline-flex items-center justify-center shrink-0 overflow-hidden select-none border-2 border-ink ${className}`;
+  const box = `inline-flex items-center justify-center rounded-[4px] shrink-0 overflow-hidden select-none border border-black/25 ${className}`;
   if (friend) {
     return (
       <span title={friend.name} style={{ width: size, height: size, backgroundColor: friend.color }} className={box}>
@@ -135,10 +135,10 @@ export function Avatar({
     );
   }
   if (isCrewId(id)) {
-    // A friend's face, seen by someone who has not said the password.
+    // A friend's face, seen by someone who has not entered the friends password.
     return (
-      <span title="A friend" style={{ width: size, height: size }} className={`${box} bg-ink text-sun font-black`}>
-        <span aria-hidden="true" style={{ fontSize: size * 0.6, lineHeight: 1 }}>?</span>
+      <span title="A friend" style={{ width: size, height: size, backgroundColor: '#2e2e2e', color: '#ffffff' }} className={`${box} font-bold`}>
+        <span aria-hidden="true" style={{ fontSize: size * 0.55, lineHeight: 1 }}>?</span>
       </span>
     );
   }
@@ -152,36 +152,96 @@ export function Avatar({
   );
 }
 
+/** Lets the friend group unlock their own faces as avatars. Hidden when the site ships without them. */
+function FriendsUnlock() {
+  const { status, unlock, lock } = useCrew();
+  const [value, setValue] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  if (status === 'open') {
+    return (
+      <button type="button" onClick={lock} className="text-[11.5px] text-[#8a8a8a] hover:text-white underline underline-offset-2 bg-transparent border-0 p-0 cursor-pointer">
+        Hide friends’ faces on this device
+      </button>
+    );
+  }
+  if (status !== 'locked') return null;
+
+  const submit = async (e: FormEvent) => {
+    e.preventDefault();
+    e.stopPropagation();
+    if (!value.trim() || busy) return;
+    setBusy(true);
+    setError(null);
+    try {
+      if (!(await unlock(value))) setError('That password is not right.');
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Could not check the password.');
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <form onSubmit={submit} className="space-y-1">
+      <div className="flex gap-1.5">
+        <input
+          type="password"
+          value={value}
+          onChange={(e) => setValue(e.target.value)}
+          aria-label="Friends password"
+          placeholder="Friends password"
+          autoComplete="off"
+          className="flex-1 min-w-0 rounded-[4px] bg-[#0e0e0e] border border-white/20 px-2 py-1 text-[12px] text-white outline-none focus:border-[#00a800]"
+        />
+        <button type="submit" disabled={busy} className="rounded-[4px] bg-white/10 hover:bg-white/20 border border-white/20 px-2.5 py-1 text-[11.5px] font-bold text-white cursor-pointer disabled:opacity-50">
+          {busy ? 'Checking' : 'Show friends'}
+        </button>
+      </div>
+      {error && (
+        <p role="alert" className="text-[11.5px] text-[#ff9d9d]">
+          {error}
+        </p>
+      )}
+    </form>
+  );
+}
+
 export function AvatarPicker({
   value,
   onChange,
-  size = 28,
 }: {
   value: AvatarId;
   onChange: (next: AvatarId) => void;
-  size?: number;
 }) {
   const { crew } = useCrew();
   const names = new Map(crew?.members.map((m) => [m.id, m.name]));
-  const ids = AVATAR_IDS.filter((id) => (isCrewId(id) ? names.has(id) : true)).sort((a, b) => Number(isCrewId(b)) - Number(isCrewId(a)));
+  // Friends first, and only once their faces are unlocked.
+  const ids = AVATAR_IDS.filter((id) => !isCrewId(id) || names.has(id)).sort((a, b) => Number(isCrewId(b)) - Number(isCrewId(a)));
   return (
-    <div className="flex flex-wrap gap-1" role="radiogroup" aria-label="Choose avatar">
-      {ids.map((id) => {
-        const selected = id === value;
-        return (
-          <button
-            key={id}
-            type="button"
-            role="radio"
-            aria-checked={selected}
-            aria-label={names.get(id) ?? AVATAR_META[id]?.label ?? id}
-            onClick={() => onChange(id)}
-            className={`p-0 border-4 cursor-pointer transition-transform hover:-translate-y-1 hover:rotate-3 ${selected ? 'border-hot scale-110 z-10' : 'border-transparent'}`}
-          >
-            <Avatar id={id} size={size} />
-          </button>
-        );
-      })}
+    <div className="space-y-2">
+      <div className="flex flex-wrap gap-1.5" role="radiogroup" aria-label="Choose avatar">
+        {ids.map((id) => {
+          const selected = id === value;
+          return (
+            <button
+              key={id}
+              type="button"
+              role="radio"
+              aria-checked={selected}
+              aria-label={names.get(id) ?? AVATAR_META[id]?.label ?? id}
+              onClick={() => onChange(id)}
+              className={`rounded-[5px] p-0.5 border-2 transition-transform cursor-pointer ${
+                selected ? 'border-[#00a800] scale-105' : 'border-transparent hover:border-white/30'
+              }`}
+            >
+              <Avatar id={id} size={28} />
+            </button>
+          );
+        })}
+      </div>
+      <FriendsUnlock />
     </div>
   );
 }

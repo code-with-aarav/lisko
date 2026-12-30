@@ -41,18 +41,12 @@ const SOUNDS = {
   trump_storm: [[300, 900, 0, 0.3, 0.05, 'triangle'], [900, 350, 0.25, 0.35, 0.05, 'triangle']],
   chaos: [[196, 392, 0, 0.12, 0.06, 'square'], [392, 784, 0.12, 0.12, 0.05, 'square'], [784, 1568, 0.24, 0.4, 0.05]],
   armadillo: [[300, 600, 0, 0.1, 0.045, 'triangle'], [300, 600, 0.12, 0.1, 0.045, 'triangle']],
-  start: [[262, 262, 0, 0.1, 0.05], [392, 392, 0.1, 0.1, 0.05], [523, 1047, 0.2, 0.3, 0.055]],
-  slow: [[880, 880, 0, 0.08, 0.04, 'square'], [880, 880, 0.14, 0.08, 0.04, 'square'], [880, 880, 0.28, 0.08, 0.04, 'square']],
-  risk: [[200, 800, 0, 0.35, 0.05, 'sawtooth'], [800, 1200, 0.3, 0.2, 0.04]],
-  kicked: [[500, 90, 0, 0.45, 0.07, 'square']],
-  last: [[330, 311, 0, 0.3, 0.045, 'triangle'], [294, 262, 0.3, 0.3, 0.045, 'triangle'], [220, 110, 0.6, 0.8, 0.05, 'triangle']],
 } satisfies Record<string, Note[]>;
 
 export type SoundId = keyof typeof SOUNDS;
 
 export function playTone(kind: SoundId, muted: boolean): void {
   if (muted) return;
-  shout(kind);
   const audio = ensureCtx();
   if (!audio) return;
   for (const [from, to, at, dur, vol, type] of SOUNDS[kind] as Note[]) {
@@ -74,114 +68,4 @@ export function playTone(kind: SoundId, muted: boolean): void {
 /** A voided trick already has its own sound when the trick ends. */
 export function playFx(fx: TableFx, muted: boolean): void {
   if (fx !== 'salamander') playTone(fx, muted);
-}
-
-/* ---------- Clips: the group's own recordings at the big moments ---------- */
-
-/** Every moment that can have a clip. See apps/web/public/sounds/README.md. */
-const CLIP_MOMENTS = new Set<SoundId>([
-  'start', 'exact', 'miss', 'win', 'void', 'victory', 'defeat', 'last', 'slow', 'risk', 'kicked',
-  'dragon', 'komodo', 't_rex', 'ambush', 'hedgehog', 'blizzard', 'golden_egg', 'chaos',
-]);
-/** How often a moment plays its clip. Anything not listed always does. */
-const CHANCE: Partial<Record<SoundId, number>> = { win: 0.35 };
-
-let voicesOn = true;
-let clips: Record<string, string> | null = null;
-let clipsAsked = false;
-/** Moments with no clip file, so they are only asked for once. */
-const noClip = new Set<string>();
-
-export function setVoices(on: boolean): void {
-  voicesOn = on;
-}
-
-/** apps/web/public/sounds/sounds.json can point a moment at a differently named file. */
-function loadClips(): void {
-  if (clipsAsked || typeof fetch === 'undefined') return;
-  clipsAsked = true;
-  fetch('/sounds/sounds.json')
-    .then((r) => (r.ok && (r.headers.get('content-type') ?? '').includes('json') ? (r.json() as Promise<Record<string, string>>) : null))
-    .then((map) => {
-      clips = map ?? {};
-    })
-    .catch(() => {
-      clips = {};
-    });
-}
-
-/** Plays the group's clip for this moment (public/sounds/exact.mp3). Silent when there is none. */
-function shout(kind: SoundId): void {
-  if (!voicesOn || typeof window === 'undefined' || typeof Audio === 'undefined' || !CLIP_MOMENTS.has(kind)) return;
-  if (Math.random() > (CHANCE[kind] ?? 1)) return;
-  loadClips();
-  const listed = clips?.[kind];
-  const file = listed && /^[\w.-]+$/.test(listed) ? listed : `${kind}.mp3`;
-  if (noClip.has(file)) return;
-  const el = new Audio(`/sounds/${file}`);
-  el.volume = 0.85;
-  const missing = () => noClip.add(file);
-  el.addEventListener('error', missing, { once: true });
-  void el.play().catch(missing);
-}
-
-/* ---------- Music: a small synthesised loop ---------- */
-
-const BPM = 108;
-const STEP = 60 / BPM / 2;
-/** Sixteen half-beats. 0 is a rest. */
-const BASS = [110, 0, 110, 131, 0, 147, 0, 131, 98, 0, 98, 110, 0, 131, 147, 165];
-const LEAD = [0, 0, 440, 0, 523, 0, 0, 440, 0, 0, 392, 0, 440, 0, 330, 0];
-
-let musicTimer: number | null = null;
-let musicGain: GainNode | null = null;
-let nextStepAt = 0;
-let step = 0;
-
-function musicNote(audio: AudioContext, out: GainNode, freq: number, at: number, dur: number, vol: number, type: OscillatorType): void {
-  const osc = audio.createOscillator();
-  const gain = audio.createGain();
-  osc.type = type;
-  osc.frequency.setValueAtTime(freq, at);
-  gain.gain.setValueAtTime(vol, at);
-  gain.gain.exponentialRampToValueAtTime(0.001, at + dur);
-  osc.connect(gain);
-  gain.connect(out);
-  osc.start(at);
-  osc.stop(at + dur + 0.02);
-}
-
-function scheduleMusic(): void {
-  const audio = ctx;
-  if (!audio || !musicGain) return;
-  if (nextStepAt < audio.currentTime) nextStepAt = audio.currentTime + 0.05;
-  while (nextStepAt < audio.currentTime + 0.3) {
-    const i = step % 16;
-    if (BASS[i]) musicNote(audio, musicGain, BASS[i]!, nextStepAt, STEP * 0.9, 0.5, 'triangle');
-    if (LEAD[i] && Math.floor(step / 16) % 2 === 1) musicNote(audio, musicGain, LEAD[i]!, nextStepAt, STEP * 0.7, 0.16, 'square');
-    if (i % 2 === 1) musicNote(audio, musicGain, 6000, nextStepAt, 0.03, 0.08, 'square');
-    if (i % 4 === 0) musicNote(audio, musicGain, 60, nextStepAt, 0.12, 0.7, 'sine');
-    nextStepAt += STEP;
-    step += 1;
-  }
-}
-
-/** Browsers only allow sound after a tap or a key press, so call this from one. */
-export function setMusic(on: boolean): void {
-  if (typeof window === 'undefined') return;
-  if (!on) {
-    if (musicTimer !== null) window.clearInterval(musicTimer);
-    musicTimer = null;
-    musicGain?.disconnect();
-    musicGain = null;
-    return;
-  }
-  const audio = ensureCtx(); // also wakes a context that was waiting for a tap
-  if (!audio || musicTimer !== null) return;
-  musicGain = audio.createGain();
-  musicGain.gain.value = 0.07;
-  musicGain.connect(audio.destination);
-  step = 0;
-  nextStepAt = 0;
-  musicTimer = window.setInterval(scheduleMusic, 100);
 }

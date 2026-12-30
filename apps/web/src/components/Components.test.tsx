@@ -134,7 +134,7 @@ describe('Phase 5 Web Component Tests', () => {
     );
 
     // Battle Royale button highlighted green, Until The Bitter End disabled
-    expect(screen.getByRole('button', { name: /Battle Royale \(Random\)/i }).className).toContain('bg-sun');
+    expect(screen.getByRole('button', { name: /Battle Royale \(Random\)/i }).className).toContain('bg-[#00a800]');
     expect(screen.getByRole('checkbox', { name: /Until The Bitter End \(Disabled in Battle Royale\)/i })).toBeDisabled();
 
     // Lock room toggle emits locked: true
@@ -173,7 +173,7 @@ describe('Phase 5 Web Component Tests', () => {
         onChangeNickname={vi.fn()}
       />
     );
-    expect(screen.getByRole('button', { name: /^Teams\s+Hard/i }).className).toContain('bg-sun');
+    expect(screen.getByRole('button', { name: /^Teams\s+Hard/i }).className).toContain('bg-[#00a800]');
     fireEvent.click(screen.getAllByRole('button', { name: 'Team B' })[0]!);
     expect(onSetTeam).toHaveBeenCalledWith('B', undefined);
   });

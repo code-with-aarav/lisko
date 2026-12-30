@@ -54,7 +54,7 @@ export function AuthViews({ mode, onSwitchMode, onSuccess, onClose }: AuthViewPr
   };
 
   const rememberBox = (
-    <label className="flex items-center gap-2.5 text-[13.5px] text-ink cursor-pointer">
+    <label className="flex items-center gap-2.5 text-[13.5px] text-white cursor-pointer">
       <input type="checkbox" checked={remember} onChange={(e) => setRemember(e.target.checked)} className="w-4 h-4 accent-[#00a800]" />
       Stay signed in on this browser for 30 days
     </label>
@@ -62,7 +62,7 @@ export function AuthViews({ mode, onSwitchMode, onSuccess, onClose }: AuthViewPr
   const googleButton = googleSignIn && (
     <a
       href="/api/v1/auth/google"
-      className="inline-flex items-center gap-2 bg-white hover:bg-ink/5 text-black px-4 py-2.5 text-[13px] font-bold"
+      className="inline-flex items-center gap-2 rounded-[4px] bg-white hover:bg-white/90 text-black px-4 py-2.5 text-[13px] font-bold"
     >
       Continue with Google
     </a>
@@ -74,7 +74,7 @@ export function AuthViews({ mode, onSwitchMode, onSuccess, onClose }: AuthViewPr
         type="button"
         onClick={onClose}
         aria-label="Close"
-        className="fixed top-4 right-4 z-50 w-9 h-9 rounded-full bg-white border border-ink hover:border-ink text-ink flex items-center justify-center transition-colors cursor-pointer"
+        className="fixed top-4 right-4 z-50 w-9 h-9 rounded-full bg-black border border-[#2a2a2a] hover:border-[#00a800] text-white flex items-center justify-center transition-colors cursor-pointer"
       >
         <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round">
           <line x1="18" y1="6" x2="6" y2="18" />
@@ -85,7 +85,7 @@ export function AuthViews({ mode, onSwitchMode, onSuccess, onClose }: AuthViewPr
         {mode === 'register' ? (
           <>
             <div className="space-y-2.5">
-              <h1 className="font-display text-[22px] sm:text-[26px] leading-tight text-ink flex items-center gap-2.5 flex-wrap">
+              <h1 className="font-display text-[22px] sm:text-[26px] leading-tight uppercase text-white flex items-center gap-2.5 flex-wrap">
                 <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.1" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
                   <path d="M16 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2" />
                   <circle cx="8.5" cy="7" r="4" />
@@ -93,11 +93,11 @@ export function AuthViews({ mode, onSwitchMode, onSuccess, onClose }: AuthViewPr
                   <line x1="23" y1="11" x2="17" y2="11" />
                 </svg>
                 <span>
-                  REGISTER <span className="text-ink">— WITHOUT EMAIL!</span>
+                  REGISTER <span className="text-[#00a800]">— WITHOUT EMAIL!</span>
                 </span>
               </h1>
-              <p className="text-[14.5px] text-ink/70">Creating an account allows you to:</p>
-              <ul className="list-[square] pl-6 space-y-1 text-[14.5px] text-ink marker:text-ink">
+              <p className="text-[14.5px] text-[#b8b8b8]">Creating an account allows you to:</p>
+              <ul className="list-[square] pl-6 space-y-1 text-[14.5px] text-white marker:text-white">
                 <li>Keep a unique username</li>
                 <li>Save your selected animal avatar</li>
                 <li>Auto-fill your player name when joining rooms</li>
@@ -106,25 +106,25 @@ export function AuthViews({ mode, onSwitchMode, onSuccess, onClose }: AuthViewPr
 
             <form onSubmit={handleSubmit} className="space-y-4">
               <div className="space-y-1">
-                <label htmlFor="auth-username" className="block text-[14px] font-bold text-ink">
+                <label htmlFor="auth-username" className="block text-[14px] font-bold text-white">
                   Username
                 </label>
-                <p className="text-[12.5px] text-ink/70">Needs to be unique, no spaces or special characters</p>
+                <p className="text-[12.5px] text-[#8a8a8a]">Needs to be unique, no spaces or special characters</p>
                 <input
                   id="auth-username"
                   autoComplete="username"
                   value={username}
                   onChange={(e) => setUsername(e.target.value)}
                   maxLength={20}
-                  className="mt-1.5 w-full border border-ink bg-white px-3 py-2.5 text-[15px] text-ink focus:outline-none focus:ring-1 focus:ring-ink"
+                  className="mt-1.5 w-full rounded-[4px] border border-[#00a800] bg-[#2a2a2a] px-3 py-2.5 text-[15px] text-white focus:outline-none focus:ring-1 focus:ring-[#00c400]"
                 />
               </div>
 
               <div className="space-y-1">
-                <label htmlFor="auth-password" className="block text-[14px] font-bold text-ink">
+                <label htmlFor="auth-password" className="block text-[14px] font-bold text-white">
                   Password
                 </label>
-                <p className="text-[12.5px] text-ink/70">Needs to be at least 8 characters</p>
+                <p className="text-[12.5px] text-[#8a8a8a]">Needs to be at least 8 characters</p>
                 <input
                   id="auth-password"
                   type="password"
@@ -132,14 +132,14 @@ export function AuthViews({ mode, onSwitchMode, onSuccess, onClose }: AuthViewPr
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
                   maxLength={128}
-                  className="mt-1.5 w-full border border-ink bg-white px-3 py-2.5 text-[15px] text-ink focus:outline-none focus:ring-1 focus:ring-ink"
+                  className="mt-1.5 w-full rounded-[4px] border border-[#00a800] bg-[#2a2a2a] px-3 py-2.5 text-[15px] text-white focus:outline-none focus:ring-1 focus:ring-[#00c400]"
                 />
               </div>
 
               {rememberBox}
 
               {error && (
-                <div className=" border border-ink bg-sun px-3 py-2 text-xs text-ink">
+                <div className="rounded-[4px] border border-rose-500/60 bg-rose-500/15 px-3 py-2 text-xs text-rose-200">
                   {error}
                 </div>
               )}
@@ -147,10 +147,10 @@ export function AuthViews({ mode, onSwitchMode, onSuccess, onClose }: AuthViewPr
               <button
                 type="submit"
                 disabled={!canSubmit || busy}
-                className={`inline-flex items-center gap-2  px-4 py-2.5 text-[13px] font-bold uppercase tracking-[0.4px] transition-colors ${
+                className={`inline-flex items-center gap-2 rounded-[4px] px-4 py-2.5 text-[13px] font-bold uppercase tracking-[0.4px] transition-colors ${
                   canSubmit && !busy
-                    ? 'bg-hot hover:bg-hot text-ink cursor-pointer'
-                    : 'bg-white text-ink/70 cursor-not-allowed'
+                    ? 'bg-[#00a800] hover:bg-[#00c400] text-white cursor-pointer'
+                    : 'bg-[#2a2a2a] text-[#8a8a8a] cursor-not-allowed'
                 }`}
               >
                 {busy ? 'CREATING…' : 'CREATE ACCOUNT →'}
@@ -159,16 +159,16 @@ export function AuthViews({ mode, onSwitchMode, onSuccess, onClose }: AuthViewPr
 
             {googleButton}
 
-            <p className="text-[13.5px] leading-[1.6] text-ink/70">
-              Because there is <strong className="text-ink">no email</strong>, it is highly recommended that you store your password with the help of your browser after you register.
+            <p className="text-[13.5px] leading-[1.6] text-[#c7c7c7]">
+              Because there is <strong className="text-white">no email</strong>, it is highly recommended that you store your password with the help of your browser after you register.
             </p>
 
-            <p className="text-[14px] text-ink">
+            <p className="text-[14px] text-white">
               Already have an account?{' '}
               <button
                 type="button"
                 onClick={() => switchTo('login')}
-                className="text-ink hover:text-ink font-bold underline underline-offset-4 bg-transparent border-0 p-0 cursor-pointer"
+                className="text-[#00a800] hover:text-[#00c400] font-bold underline underline-offset-4 bg-transparent border-0 p-0 cursor-pointer"
               >
                 Login here
               </button>
@@ -178,7 +178,7 @@ export function AuthViews({ mode, onSwitchMode, onSuccess, onClose }: AuthViewPr
         ) : (
           <>
             <div className="space-y-2">
-              <h1 className="font-display text-[24px] sm:text-[26px] leading-tight text-ink flex items-center gap-2.5">
+              <h1 className="font-display text-[24px] sm:text-[26px] leading-tight uppercase text-white flex items-center gap-2.5">
                 <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.1" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
                   <path d="M15 3h4a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-4" />
                   <polyline points="10 17 15 12 10 7" />
@@ -186,12 +186,12 @@ export function AuthViews({ mode, onSwitchMode, onSuccess, onClose }: AuthViewPr
                 </svg>
                 <span>LOGIN</span>
               </h1>
-              <p className="text-[14.5px] text-ink/70">Log in with your existing account.</p>
+              <p className="text-[14.5px] text-[#b8b8b8]">Log in with your existing account.</p>
             </div>
 
             <form onSubmit={handleSubmit} className="space-y-4">
               <div className="space-y-1">
-                <label htmlFor="login-username" className="block text-[14px] font-bold text-ink">
+                <label htmlFor="login-username" className="block text-[14px] font-bold text-white">
                   Username
                 </label>
                 <input
@@ -200,12 +200,12 @@ export function AuthViews({ mode, onSwitchMode, onSuccess, onClose }: AuthViewPr
                   value={username}
                   onChange={(e) => setUsername(e.target.value)}
                   maxLength={20}
-                  className="mt-1.5 w-full border border-ink bg-white px-3 py-2.5 text-[15px] text-ink focus:outline-none focus:ring-1 focus:ring-ink"
+                  className="mt-1.5 w-full rounded-[4px] border border-[#00a800] bg-[#2a2a2a] px-3 py-2.5 text-[15px] text-white focus:outline-none focus:ring-1 focus:ring-[#00c400]"
                 />
               </div>
 
               <div className="space-y-1">
-                <label htmlFor="login-password" className="block text-[14px] font-bold text-ink">
+                <label htmlFor="login-password" className="block text-[14px] font-bold text-white">
                   Password
                 </label>
                 <input
@@ -215,14 +215,14 @@ export function AuthViews({ mode, onSwitchMode, onSuccess, onClose }: AuthViewPr
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
                   maxLength={128}
-                  className="mt-1.5 w-full border border-ink bg-white px-3 py-2.5 text-[15px] text-ink focus:outline-none focus:ring-1 focus:ring-ink"
+                  className="mt-1.5 w-full rounded-[4px] border border-[#00a800] bg-[#2a2a2a] px-3 py-2.5 text-[15px] text-white focus:outline-none focus:ring-1 focus:ring-[#00c400]"
                 />
               </div>
 
               {rememberBox}
 
               {error && (
-                <div className=" border border-ink bg-sun px-3 py-2 text-xs text-ink">
+                <div className="rounded-[4px] border border-rose-500/60 bg-rose-500/15 px-3 py-2 text-xs text-rose-200">
                   {error}
                 </div>
               )}
@@ -230,10 +230,10 @@ export function AuthViews({ mode, onSwitchMode, onSuccess, onClose }: AuthViewPr
               <button
                 type="submit"
                 disabled={!canSubmit || busy}
-                className={`inline-flex items-center gap-2  px-4 py-2.5 text-[13px] font-bold uppercase tracking-[0.4px] transition-colors ${
+                className={`inline-flex items-center gap-2 rounded-[4px] px-4 py-2.5 text-[13px] font-bold uppercase tracking-[0.4px] transition-colors ${
                   canSubmit && !busy
-                    ? 'bg-hot hover:bg-hot text-ink cursor-pointer'
-                    : 'bg-white text-ink/70 cursor-not-allowed'
+                    ? 'bg-[#00a800] hover:bg-[#00c400] text-white cursor-pointer'
+                    : 'bg-[#2a2a2a] text-[#8a8a8a] cursor-not-allowed'
                 }`}
               >
                 {busy ? 'LOGGING IN…' : 'LOGIN →'}
@@ -242,12 +242,12 @@ export function AuthViews({ mode, onSwitchMode, onSuccess, onClose }: AuthViewPr
 
             {googleButton}
 
-            <p className="text-[14px] text-ink">
+            <p className="text-[14px] text-white">
               No account?{' '}
               <button
                 type="button"
                 onClick={() => switchTo('register')}
-                className="text-ink hover:text-ink font-bold underline underline-offset-4 bg-transparent border-0 p-0 cursor-pointer"
+                className="text-[#00a800] hover:text-[#00c400] font-bold underline underline-offset-4 bg-transparent border-0 p-0 cursor-pointer"
               >
                 Register here
               </button>
